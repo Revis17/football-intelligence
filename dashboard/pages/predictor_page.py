@@ -1,7 +1,7 @@
 import pandas as pd
 import streamlit as st
 from dashboard import charts
-from dashboard.components import disclaimer, prob_table, reliability_badge
+from dashboard.components import disclaimer, prob_bars, prob_table, reliability_badge
 from dashboard.pages.common import league_filter, make_predictor, team_selectors
 from models.machine_learning import available_ml_models
 
@@ -67,6 +67,7 @@ def _show(result):
     st.write(f"λ 95% intervals — Home {result['lambda_home_ci'][0]:.2f}–{result['lambda_home_ci'][1]:.2f}, "
              f"Away {result['lambda_away_ci'][0]:.2f}–{result['lambda_away_ci'][1]:.2f}")
     ens = result["ensemble"]
+    prob_bars(ens["probabilities"])
     st.plotly_chart(charts.probs_bar(ens["probabilities"]), width='stretch')
     agreement = ens["model_agreement"]
     agreement_str = "n/a" if agreement is None else f"{agreement:.2f}"

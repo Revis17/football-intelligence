@@ -53,9 +53,12 @@ def start_server(root: Path, port: int) -> subprocess.Popen:
     if not app.exists():
         raise FileNotFoundError(f"app.py not found under {root}")
     if getattr(sys, "frozen", False):
+        # Inside a PyInstaller bundle Streamlit mis-detects development mode,
+        # which rejects --server.port; force it off for the desktop build.
         cmd = [sys.executable, "__streamlit__", "run", str(app),
                "--server.port", str(port), "--server.headless", "true",
-               "--server.address", "127.0.0.1", "--browser.gatherUsageStats", "false"]
+               "--server.address", "127.0.0.1", "--browser.gatherUsageStats", "false",
+               "--global.developmentMode", "false"]
     else:
         cmd = [sys.executable, "-m", "streamlit", "run", str(app),
                "--server.port", str(port), "--server.headless", "true",

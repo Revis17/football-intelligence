@@ -1,4 +1,10 @@
 .env
+.env.*
+!.env.example
+*.key
+*.pem
+*.log
+*.sqlite3
 __pycache__/
 *.py[cod]
 .pytest_cache/

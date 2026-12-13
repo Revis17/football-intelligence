@@ -35,6 +35,8 @@ def _get_with_retry(url: str, headers: dict, timeout: float = 10.0, retries: int
 def fetch_matches_v4(competition: str = "PL", season: int | None = None,
                      base_url: str = "https://api.football-data.org/v4") -> pd.DataFrame:
     """Fetch finished matches. Returns empty DataFrame if no API key set."""
+    if base_url.startswith("http://") and "localhost" not in base_url and "127.0.0.1" not in base_url:
+        raise ValueError("Refusing plain-HTTP API base URL (API key would be sent unencrypted). Use https://.")
     key = os.environ.get("FOOTBALL_DATA_API_KEY", "")
     if not key:
         log.warning("FOOTBALL_DATA_API_KEY not set — returning no data (nothing fabricated).")

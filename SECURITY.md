@@ -48,6 +48,18 @@ file inventory, dependency audits) found no malicious code or patterns.
 On your own machine you can additionally run: right-click the folder →
 **Scan with Microsoft Defender** (or your antivirus) before first use.
 
+## Safe defaults (hardened)
+- Server binds **127.0.0.1 only** by default (`.streamlit/config.toml`) — the app
+  is not exposed to your whole LAN/Wi-Fi unless you explicitly start it with
+  `--server.address 0.0.0.0` (needed only for phone-on-same-Wi-Fi access).
+- File uploads capped at **10 MB** (`maxUploadSize`), XSRF protection on.
+- API client **refuses plain-HTTP** base URLs (keys never sent unencrypted).
+- `.gitignore` blocks `.env*` (except the empty example), private keys,
+  certificates and logs from ever being committed accidentally.
+- CI runs `scripts/check_secrets.py` + `pip-audit` on every push, so a leaked
+  credential or a newly vulnerable dependency fails the build visibly.
+  Run the same scan locally anytime: `python scripts/check_secrets.py`.
+
 ## Reporting a problem
 Open a GitHub issue on the repository. Please do not post API keys or tokens
 in issues.

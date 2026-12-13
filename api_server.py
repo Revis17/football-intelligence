@@ -71,13 +71,14 @@ def build_meta(df) -> dict:
     }
 
 
-def build_predict(df, league: str, home: str, away: str) -> dict:
+def build_predict(df, league: str, home: str, away: str, odds: dict | None = None) -> dict:
+    from analysis.odds_analysis import analyse_odds
     from prediction.match_predictor import MatchPredictor
     sub = league_subset(df, league)
     teams = team_names(sub)
     if home not in teams or away not in teams:
         raise ValueError(f"Teams not found in league '{league}': {home} / {away}")
-    result = MatchPredictor(sub).predict(home, away)
+    result = MatchPredictor(sub).predict(home, away, odds=odds)
     mk = result["markets"]
     matrix = result["score_matrix"][:7, :7].round(5).tolist()
     return {
@@ -95,6 +96,7 @@ def build_predict(df, league: str, home: str, away: str) -> dict:
         "elo_diff": result["elo_diff_adj"],
         "factors": result["factors"],
         "half_time": result["half_time"],
+        "odds_analysis": result.get("odds_analysis") or (analyse_odds(result["ensemble"]["probabilities"], odds) if odds else None),
     }
 
 
@@ -176,6 +178,7 @@ class PredictRequest(BaseModel):
     league: str = "All"
     home: str
     away: str
+    odds: dict | None = None
 
 
 class TeamRequest(BaseModel):
@@ -201,7 +204,7 @@ def teams(league: str = "All"):
 @app.post("/api/predict")
 def predict(req: PredictRequest):
     try:
-        return build_predict(load_df(), req.league, req.home, req.away)
+        return build_predict(load_df(), req.league, req.home, req.away, odds=req.odds)
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
 

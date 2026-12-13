@@ -21,6 +21,16 @@ def test_build_predict_payload(larger_df):
     assert payload["top_scores"]
 
 
+def test_build_predict_with_odds_ev(larger_df):
+    teams = sorted(set(larger_df["home_team"]) | set(larger_df["away_team"]))
+    payload = api_server.build_predict(larger_df, "Synthetic Test League", teams[0], teams[1],
+                                       odds={"home": 2.0, "draw": 4.0, "away": 4.0})
+    oa = payload["odds_analysis"]
+    assert oa and oa["available"]
+    home_row = [r for r in oa["rows"] if "Home" in r["outcome"]][0]
+    assert home_row["expected_value_per_unit"] == pytest.approx(payload["probs"]["home"] * 2.0 - 1.0)
+
+
 def test_build_predict_unknown_team_raises(larger_df):
     with pytest.raises(ValueError):
         api_server.build_predict(larger_df, "Synthetic Test League", "Nope FC", "Also Nope")

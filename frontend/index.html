@@ -81,6 +81,9 @@
           <label>League<select class="select league-select" id="predLeague"></select></label>
           <label>Home team<select class="select team-select" id="predHome"></select></label>
           <label>Away team<select class="select team-select" id="predAway"></select></label>
+          <label>Odds 1<input type="number" class="select odds-input" id="oddsHome" step="0.01" min="0" placeholder="—" /></label>
+          <label>Odds X<input type="number" class="select odds-input" id="oddsDraw" step="0.01" min="0" placeholder="—" /></label>
+          <label>Odds 2<input type="number" class="select odds-input" id="oddsAway" step="0.01" min="0" placeholder="—" /></label>
           <button class="btn-primary" id="predBtn">Predict</button>
         </div>
       </div>
@@ -98,7 +101,7 @@
           </div>
         </div>
         <div class="grid-2">
-          <div class="card"><h3>Goals markets</h3><div id="predMarkets"></div></div>
+          <div class="card"><h3>Goals markets</h3><div id="predMarkets"></div><div id="predOdds"></div></div>
           <div class="card"><h3>Most likely correct scores</h3><div id="predTopScores"></div></div>
         </div>
       </div>

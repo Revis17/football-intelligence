@@ -79,6 +79,9 @@ body{
   padding:10px 12px; font:inherit; font-size:14px; min-width:190px; cursor:pointer;
 }
 .select:focus{outline:2px solid rgba(124,108,255,.55); outline-offset:1px}
+.odds-input{width:104px; min-width:0}
+.ev-pos{color:#6EE7B7; font-weight:700}
+.ev-neg{color:#FDA4AF}
 .btn-primary{
   background:var(--grad); color:#fff; border:none; border-radius:12px; padding:12px 24px;
   font:inherit; font-weight:700; font-size:14.5px; cursor:pointer; box-shadow:0 8px 22px rgba(124,108,255,.35);

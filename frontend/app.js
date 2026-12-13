@@ -244,13 +244,25 @@ function renderPredictInto(payload, els) {
   animateBars(els.markets);
   els.topScores.innerHTML = (payload.top_scores || []).slice(0, 8).map(([h, a, pr]) =>
     `<div class="score-row"><span>${h} – ${a}</span><b>${pct(pr, 2)}</b></div>`).join("");
+  if (els.odds) {
+    const oa = payload.odds_analysis;
+    if (oa && oa.available) {
+      els.odds.innerHTML = `<h3 style="margin-top:18px">Odds value (overround ${pct(oa.overround)})</h3>` +
+        `<table><thead><tr><th>Outcome</th><th class="num">Model</th><th class="num">Odds</th><th class="num">EV / unit</th></tr></thead><tbody>` +
+        oa.rows.map(r => `<tr><td>${r.outcome}</td><td class="num">${pct(r.model_prob)}</td><td class="num">${r.decimal_odds.toFixed(2)}</td>` +
+          `<td class="num ${r.expected_value_per_unit > 0 ? "ev-pos" : "ev-neg"}">${r.expected_value_per_unit >= 0 ? "+" : ""}${r.expected_value_per_unit.toFixed(3)}</td></tr>`).join("") +
+        `</tbody></table><div class="muted" style="margin-top:8px">${oa.limitations || ""} Positive EV is a long-run expectation, never guaranteed profit.</div>`;
+    } else {
+      els.odds.innerHTML = `<div class="muted" style="margin-top:12px">Enter all three decimal odds (1 / X / 2) above and Predict to see value analysis.</div>`;
+    }
+  }
   els.wrap.classList.remove("hidden");
 }
 
-async function runPredict(leagueEl, homeEl, awayEl, btn, render) {
+async function runPredict(leagueEl, homeEl, awayEl, btn, render, extra = {}) {
   setLoading(btn, "Predicting…");
   try {
-    const payload = await post("/api/predict", { league: leagueEl.value, home: homeEl.value, away: awayEl.value });
+    const payload = await post("/api/predict", { league: leagueEl.value, home: homeEl.value, away: awayEl.value, ...extra });
     render(payload);
     return payload;
   } catch (err) {
@@ -359,13 +371,17 @@ async function init() {
   $("menuBtn").addEventListener("click", () => $("sidebar").classList.toggle("open"));
 
   // predictor
-  $("predBtn").addEventListener("click", () =>
-    runPredict($("predLeague"), $("predHome"), $("predAway"), $("predBtn"), (p) =>
+  $("predBtn").addEventListener("click", () => {
+    const oh = parseFloat($("oddsHome").value), ox = parseFloat($("oddsDraw").value), oa = parseFloat($("oddsAway").value);
+    const odds = (oh > 1 && ox > 1 && oa > 1) ? { home: oh, draw: ox, away: oa } : undefined;
+    return runPredict($("predLeague"), $("predHome"), $("predAway"), $("predBtn"), (p) =>
       renderPredictInto(p, {
         wrap: $("predResult"), title: $("predTitle"), bars: $("probBars"),
         reliability: $("predReliability"), chips: $("predChips"),
         factors: $("predFactors"), markets: $("predMarkets"), topScores: $("predTopScores"),
-      })).catch(() => {}));
+        odds: $("predOdds"),
+      }), odds ? { odds } : {}).catch(() => {});
+  });
 
   // team
   $("teamBtn").addEventListener("click", loadTeam);

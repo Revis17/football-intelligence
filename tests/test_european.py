@@ -64,6 +64,53 @@ def test_uk_format_csv_import_dayfirst_and_div_mapping(tmp_path):
     assert df.iloc[0]["home_shots"] == 14
 
 
+def _load_importer():
+    import importlib.util
+    from pathlib import Path
+    spec = importlib.util.spec_from_file_location(
+        "import_openfootball", Path(__file__).resolve().parents[1] / "scripts" / "import_openfootball.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_openfootball_format_a_home_v_away():
+    m = _load_importer()
+    text = """= Test League 2024/25
+# Matches    2
+
+  Sat Aug 17 2024
+    12:30  Arsenal FC      v Chelsea FC     2-0 (1-0)
+           Leeds United    v Everton FC     1-1 (0-1)
+"""
+    df, header = m.parse_openfootball(text, "Test League", season_start_year=2024)
+    assert header == 2 and len(df) == 2
+    assert df.iloc[0]["home_team"] == "Arsenal FC"
+    assert df.iloc[0]["home_ht_goals"] == 1
+
+
+def test_openfootball_format_b_score_before_away_and_year_rollover():
+    m = _load_importer()
+    text = """= Test League 2023/24
+# Matches    3
+
+Sat Aug 11
+  20:00  Burnley FC               0-3 (0-2)  Manchester City FC
+Sat Dec 30
+  15:00  Arsenal FC               2-1 (2-0)  Chelsea FC
+Sat Jan 6
+  15:00  Chelsea FC               1-1 (0-0)  Arsenal FC
+"""
+    df, header = m.parse_openfootball(text, "Test League", season_start_year=2023)
+    assert header == 3 and len(df) == 3
+    # first block has no year -> seeded from season_start_year
+    assert str(df.iloc[0]["date"].date()) == "2023-08-11"
+    # Dec -> Jan rollover increments the year
+    assert str(df.iloc[2]["date"].date()) == "2024-01-06"
+    assert df.iloc[0]["away_team"] == "Manchester City FC"
+    assert df.iloc[0]["away_ht_goals"] == 2
+
+
 def test_div_to_league_covers_top5():
     for code in ["E0", "SP1", "D1", "I1", "F1"]:
         assert code in DIV_TO_LEAGUE

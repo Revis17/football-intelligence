@@ -59,6 +59,13 @@ Imported leagues work everywhere instantly: predictor, team/league analysis,
 correct-score and goals pages, and backtests. (Desktop/Android builds use your
 local database, so import on the device you run — the shipped demo data stays synthetic.)
 
+**Real data already imported locally:** `python scripts/import_openfootball.py`
+pulls public-domain results from the [openfootball](https://github.com/openfootball)
+GitHub repos (UCL/UEL/UECL + 26 more leagues, 2023-24 → 2025-26 where files exist;
+2025-26 is partial for some leagues in the source). This added **~21,900 real
+matches across 31 leagues** to the local database (the DB itself stays out of git).
+Re-running the script is safe (duplicates are skipped).
+
 ## Pages
 
 | Page | What it does |

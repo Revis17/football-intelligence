@@ -8,6 +8,9 @@ def clean_matches(df: pd.DataFrame) -> pd.DataFrame:
     if df is None or len(df) == 0:
         return df
     d = df.copy()
+    if "league" in d.columns:
+        from data_collection.european_leagues import normalize_league
+        d["league"] = d["league"].apply(normalize_league)
     d["date"] = pd.to_datetime(d["date"], errors="coerce")
     d = d.dropna(subset=["date", "home_team", "away_team", "home_goals", "away_goals"])
     d["home_team"] = d["home_team"].astype(str).str.strip()

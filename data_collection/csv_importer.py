@@ -10,7 +10,7 @@ log = logging.getLogger(__name__)
 
 ALIASES = {
     "date": ["date", "match_date", "datetime"],
-    "league": ["league", "competition", "division"],
+    "league": ["league", "competition", "division", "div"],
     "home_team": ["home_team", "home", "team_home", "ht"],
     "away_team": ["away_team", "away", "team_away", "at"],
     "home_goals": ["home_goals", "hg", "fthg", "home_score", "goals_home"],
@@ -56,7 +56,9 @@ def import_csv(path_or_buffer) -> pd.DataFrame:
                          f"Found: {list(df.columns)}")
     if "league" not in df.columns:
         df["league"] = "Unknown"
-    df["date"] = pd.to_datetime(df["date"], errors="raise")
+    # dayfirst=True: European sources (e.g. football-data.co.uk) use
+    # DD/MM/YYYY; ISO dates (YYYY-MM-DD) are unaffected by dayfirst.
+    df["date"] = pd.to_datetime(df["date"], errors="raise", dayfirst=True)
     for c in ["home_goals", "away_goals"] + OPTIONAL_NUMERIC:
         if c not in df.columns:
             df[c] = pd.NA

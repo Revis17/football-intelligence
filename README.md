@@ -35,6 +35,30 @@ One service, every device — full guide in **[PLATFORMS.md](PLATFORMS.md)**.
 - **GitHub:** local git repo included; GitHub Actions run CI on every push and build
   desktop/Android/iOS artifacts (attached to a Release when you push a `v*` tag)
 
+## European competitions (UCL · UEL · UECL · top leagues · all European leagues)
+
+The app ships a registry of **31 European competitions** (`data_collection/european_leagues.py`):
+UEFA Champions League, Europa League and Conference League; the top-5 leagues
+(Premier League, La Liga, Bundesliga, Serie A, Ligue 1); 17 further top flights
+(Eredivisie, Primeira Liga, Belgium, Scotland, Turkey, Greece, Austria, Denmark,
+Norway, Poland, Romania, Sweden, Switzerland, Czechia, Croatia, Serbia, Ukraine);
+and 6 second tiers. The Historical Database page shows every competition with its
+live match count in your database.
+
+**Add real data for any of them (two routes — nothing is fabricated):**
+1. **CSV (no key needed):** download the league's CSV in your browser from
+   [football-data.co.uk](https://www.football-data.co.uk/data.php) country pages
+   (free for personal prediction use; file codes like `E0`, `SP1`, `CL`), then import
+   it on the app's Historical Database page — Div codes and `DD/MM/YYYY` dates are
+   handled automatically and league names are normalised (e.g. `E0` → Premier League).
+2. **API (13 competitions):** set `FOOTBALL_DATA_API_KEY` in `.env`
+   (free key: football-data.org), then on the Settings page pick e.g.
+   *UEFA Champions League* and fetch — matches are stored and appear in all dropdowns.
+
+Imported leagues work everywhere instantly: predictor, team/league analysis,
+correct-score and goals pages, and backtests. (Desktop/Android builds use your
+local database, so import on the device you run — the shipped demo data stays synthetic.)
+
 ## Pages
 
 | Page | What it does |

@@ -56,6 +56,31 @@ def render(df):
     st.subheader("Database backup")
     if st.button("Create local backup"):
         st.success(f"Backup written to {backup_db()}")
+    st.subheader("European competitions (UCL · UEL · UECL · top leagues · all European leagues)")
+    from data_collection.european_leagues import CATEGORY_LABELS, COMPETITIONS
+    current = st.session_state.get("df", df)
+    counts = {}
+    if current is not None and len(current) and "league" in current.columns:
+        counts = current["league"].astype(str).value_counts().to_dict()
+    for category, label in CATEGORY_LABELS.items():
+        with st.expander(label):
+            rows = []
+            for key, e in COMPETITIONS.items():
+                if e["category"] != category:
+                    continue
+                rows.append({
+                    "Competition": e["name"], "Country": e["country"],
+                    "Matches in DB": int(counts.get(e["name"], 0)),
+                    "CSV Div code": e["div_code"] or "see country page",
+                    "API code": e["api_code"] or "—",
+                    "Status": "✅ loaded" if counts.get(e["name"], 0) else "download CSV & import ↑",
+                })
+            st.table(rows)
+    st.caption("CSV route: download a league file in your browser from football-data.co.uk "
+               "(country pages, free for personal prediction use; Div codes like E0/SP1 are "
+               "auto-mapped to league names on import). API route: set FOOTBALL_DATA_API_KEY "
+               "in .env, then fetch UCL/UEL/UECL/top leagues on the Settings page. "
+               "Imported leagues appear everywhere automatically (predictor/team/league dropdowns).")
     st.subheader("Stored matches")
     current = st.session_state.get("df", df)
     if current is not None and len(current):

@@ -64,6 +64,24 @@ def fetch_matches_v4(competition: str = "PL", season: int | None = None,
     return df
 
 
+def fetch_competition(key_or_name: str, season: int | None = None) -> pd.DataFrame:
+    """Fetch a registered European competition (UCL/UEL/UECL/top leagues...)
+    by registry key (`ucl`), display name, or API code (`CL`).
+    Raises ValueError if the competition has no registered API code."""
+    from data_collection.european_leagues import get_competition
+    entry = get_competition(key_or_name)
+    if entry is None:
+        raise ValueError(f"Unknown competition: {key_or_name!r}")
+    if not entry.get("api_code"):
+        raise ValueError(
+            f"{entry['name']} has no registered football-data.org API code; "
+            "download its CSV from football-data.co.uk (country page) and import it instead.")
+    df = fetch_matches_v4(competition=entry["api_code"], season=season)
+    if len(df):
+        df["league"] = entry["name"]  # proper display name, not the API code
+    return df
+
+
 def fetch_odds_placeholder() -> dict:
     """Odds require a separate authorised provider + key. Returns guidance
     rather than inventing odds."""

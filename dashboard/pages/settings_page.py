@@ -26,14 +26,25 @@ def render(df):
     st.write(f"FOOTBALL_DATA_API_KEY set: {'yes' if os.environ.get('FOOTBALL_DATA_API_KEY') else 'no'}")
     st.write(f"ODDS_API_KEY set: {'yes' if os.environ.get('ODDS_API_KEY') else 'no'}")
     st.caption("Copy .env.example to .env and fill keys there. Keys are never hard-coded or stored in this app.")
+    from data_collection.api_client import fetch_competition
+    from data_collection.european_leagues import api_competitions
+    api_options = api_competitions()
+    chosen = st.selectbox("European competition to fetch (API)",
+                          [c["name"] for c in api_options],
+                          help="UCL / UEL / UECL / top leagues and second tiers with a registered API code.")
     if st.button("Fetch matches from API (requires key)"):
-        fetched = fetch_matches_v4()
-        if len(fetched):
+        try:
+            fetched = fetch_competition(chosen)
+        except Exception as exc:
+            st.error(f"API fetch failed: {exc}")
+            fetched = None
+        if fetched is not None and len(fetched):
+            from data_collection.preprocessing import clean_matches as _clean
             from database.db import insert_matches
-            st.success(str(insert_matches(fetched)))
+            st.success(str(insert_matches(_clean(fetched))))
             st.session_state["df"] = __import__("database.db", fromlist=["load_matches"]).load_matches()
             st.rerun()
-        else:
+        elif fetched is not None:
             st.info("No API key configured — nothing fetched, nothing fabricated.")
     st.json(fetch_odds_placeholder())
     st.subheader("Maintenance")

@@ -48,7 +48,16 @@ def _streamlit_entry() -> int | None:
     return None
 
 
-def start_server(root: Path, port: int) -> subprocess.Popen:
+def start_server(root: Path, port: int, premium: bool = False) -> subprocess.Popen:
+    if premium and not getattr(sys, "frozen", False):
+        # Premium web app (FastAPI + custom frontend) instead of Streamlit.
+        import os
+        api_app = root / "api_server.py"
+        if not api_app.exists():
+            raise FileNotFoundError(f"api_server.py not found under {root}")
+        env = {**os.environ, "PORT": str(port), "HOST": "127.0.0.1"}
+        return subprocess.Popen([sys.executable, str(api_app)], cwd=str(root), env=env,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     app = root / "app.py"
     if not app.exists():
         raise FileNotFoundError(f"app.py not found under {root}")
@@ -68,15 +77,16 @@ def start_server(root: Path, port: int) -> subprocess.Popen:
 
 
 def wait_ready(port: int, timeout: float = 90.0) -> bool:
-    url = f"http://127.0.0.1:{port}/_stcore/health"
+    urls = [f"http://127.0.0.1:{port}/_stcore/health", f"http://127.0.0.1:{port}/api/health"]
     deadline = time.time() + timeout
     while time.time() < deadline:
-        try:
-            with urllib.request.urlopen(url, timeout=3) as resp:
-                if resp.status == 200:
-                    return True
-        except Exception:
-            pass
+        for url in urls:
+            try:
+                with urllib.request.urlopen(url, timeout=3) as resp:
+                    if resp.status == 200:
+                        return True
+            except Exception:
+                pass
         time.sleep(1.0)
     return False
 
@@ -87,6 +97,8 @@ def main() -> int:
         return entry
     parser = argparse.ArgumentParser(description="Football Intelligence desktop launcher")
     parser.add_argument("--browser", action="store_true", help="open in browser instead of native window")
+    parser.add_argument("--premium", action="store_true",
+                        help="serve the premium web app (api_server.py) instead of Streamlit (source mode only)")
     parser.add_argument("--smoke", action="store_true", help="start server, verify, shut down")
     parser.add_argument("--port", type=int, default=0, help="fixed port (0 = free port)")
     args = parser.parse_args()
@@ -95,7 +107,7 @@ def main() -> int:
     port = args.port or free_port()
     url = f"http://127.0.0.1:{port}"
     print(f"Starting Football Intelligence on {url} ...")
-    proc = start_server(root, port)
+    proc = start_server(root, port, premium=args.premium)
     try:
         if not wait_ready(port):
             print("ERROR: server did not become ready in time.", file=sys.stderr)

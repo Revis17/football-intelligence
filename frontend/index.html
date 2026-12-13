@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Football Intelligence — Probability Engine</title>
+<meta name="description" content="Football match probabilities from statistical models. Estimates only — never guaranteed outcomes." />
+<link rel="icon" href="static/logo-192.png" />
+<link rel="apple-touch-icon" href="static/logo-180.png" />
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<div class="app">
+  <!-- ===================== SIDEBAR ===================== -->
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <img class="brand-logo" src="static/logo-512.png" alt="Football Intelligence logo" />
+      <div class="brand-text">
+        <div class="brand-name">Football<br/>Intelligence</div>
+        <div class="brand-sub">PROBABILITY ENGINE</div>
+      </div>
+    </div>
+    <nav class="nav" id="mainNav">
+      <button data-view="dashboard" class="nav-item active"><span class="nav-ic">◈</span>Dashboard</button>
+      <button data-view="predictor" class="nav-item"><span class="nav-ic">◎</span>Match Predictor</button>
+      <button data-view="team" class="nav-item"><span class="nav-ic">♟</span>Team Analysis</button>
+      <button data-view="league" class="nav-item"><span class="nav-ic">🏆</span>League Analysis</button>
+      <button data-view="scores" class="nav-item"><span class="nav-ic">▦</span>Correct Score</button>
+      <button data-view="goals" class="nav-item"><span class="nav-ic">⚽</span>Goals Probability</button>
+      <button data-view="models" class="nav-item"><span class="nav-ic">📈</span>Model Performance</button>
+      <button data-view="data" class="nav-item"><span class="nav-ic">🗄</span>Data &amp; Leagues</button>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="db-pill" id="dbPill">● database: loading…</div>
+      <div class="side-note">Probabilities are statistical estimates — never guaranteed outcomes.</div>
+    </div>
+  </aside>
+
+  <!-- ===================== MAIN ===================== -->
+  <main class="main">
+    <header class="topbar">
+      <button class="menu-btn" id="menuBtn" aria-label="Toggle navigation">☰</button>
+      <div>
+        <h1 id="viewTitle">Dashboard</h1>
+        <div class="view-sub" id="viewSub">European football, quantified.</div>
+      </div>
+      <div class="topbar-right">
+        <span class="chip" id="chipMatches">— matches</span>
+        <span class="chip chip-accent" id="chipLeagues">— leagues</span>
+      </div>
+    </header>
+
+    <!-- DASHBOARD -->
+    <section class="view active" id="view-dashboard">
+      <div class="cards" id="dashCards">
+        <div class="card stat"><div class="stat-label">Matches in database</div><div class="stat-value" id="statMatches">—</div></div>
+        <div class="card stat"><div class="stat-label">Real (non-synthetic)</div><div class="stat-value" id="statReal">—</div></div>
+        <div class="card stat"><div class="stat-label">Leagues &amp; cups</div><div class="stat-value" id="statLeagues">—</div></div>
+        <div class="card stat"><div class="stat-label">Teams tracked</div><div class="stat-value" id="statTeams">—</div></div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><h3>League table</h3>
+            <select class="select league-select" id="dashLeague"></select></div>
+          <div id="dashTableWrap" class="table-wrap">Loading…</div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Team goals trend</h3>
+            <select class="select team-select" id="dashTeam"></select></div>
+          <canvas id="dashChart" height="220"></canvas>
+          <div class="legend"><span class="lg lg-cyan"></span>Scored<span class="lg lg-rose"></span>Conceded</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PREDICTOR -->
+    <section class="view" id="view-predictor">
+      <div class="card">
+        <div class="card-head"><h3>Match predictor</h3><span class="hint">Poisson · Dixon–Coles · Elo ensemble</span></div>
+        <div class="controls">
+          <label>League<select class="select league-select" id="predLeague"></select></label>
+          <label>Home team<select class="select team-select" id="predHome"></select></label>
+          <label>Away team<select class="select team-select" id="predAway"></select></label>
+          <button class="btn-primary" id="predBtn">Predict</button>
+        </div>
+      </div>
+      <div id="predResult" class="hidden">
+        <div class="grid-2">
+          <div class="card">
+            <h3 id="predTitle">—</h3>
+            <div id="probBars"></div>
+            <div id="predReliability"></div>
+            <div id="predChips" class="chip-row"></div>
+          </div>
+          <div class="card">
+            <h3>Why — key statistical factors</h3>
+            <div id="predFactors"></div>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="card"><h3>Goals markets</h3><div id="predMarkets"></div></div>
+          <div class="card"><h3>Most likely correct scores</h3><div id="predTopScores"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TEAM -->
+    <section class="view" id="view-team">
+      <div class="card">
+        <div class="card-head"><h3>Team analysis</h3></div>
+        <div class="controls">
+          <label>League<select class="select league-select" id="teamLeague"></select></label>
+          <label>Team<select class="select team-select" id="teamSelect"></select></label>
+          <button class="btn-primary" id="teamBtn">Analyze</button>
+        </div>
+      </div>
+      <div id="teamResult" class="hidden">
+        <div class="cards" id="teamCards"></div>
+        <div class="grid-2">
+          <div class="card"><h3>Recent form</h3><div id="teamForm"></div><div id="teamSplits" class="muted"></div></div>
+          <div class="card"><h3>Goals scored / conceded (last 24)</h3><canvas id="teamChart" height="220"></canvas>
+            <div class="legend"><span class="lg lg-cyan"></span>Scored<span class="lg lg-rose"></span>Conceded</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- LEAGUE -->
+    <section class="view" id="view-league">
+      <div class="card">
+        <div class="card-head"><h3>League analysis</h3>
+          <select class="select league-select" id="leagueViewSelect"></select></div>
+        <div class="cards" id="leagueCards"></div>
+        <div id="leagueTableWrap" class="table-wrap">Loading…</div>
+      </div>
+    </section>
+
+    <!-- CORRECT SCORE -->
+    <section class="view" id="view-scores">
+      <div class="card">
+        <div class="card-head"><h3>Correct score explorer</h3><span class="hint">Rows = home goals · Columns = away goals</span></div>
+        <div class="controls">
+          <label>League<select class="select league-select" id="scoreLeague"></select></label>
+          <label>Home team<select class="select team-select" id="scoreHome"></select></label>
+          <label>Away team<select class="select team-select" id="scoreAway"></select></label>
+          <button class="btn-primary" id="scoreBtn">Show scores</button>
+        </div>
+      </div>
+      <div id="scoreResult" class="hidden">
+        <div class="grid-2">
+          <div class="card"><h3 id="scoreTitle">Heatmap</h3><div id="heatmapWrap"></div></div>
+          <div class="card"><h3>Ranked probabilities</h3><div id="scoreList"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- GOALS -->
+    <section class="view" id="view-goals">
+      <div class="card">
+        <div class="card-head"><h3>Goals probability</h3></div>
+        <div class="controls">
+          <label>League<select class="select league-select" id="goalsLeague"></select></label>
+          <label>Home team<select class="select team-select" id="goalsHome"></select></label>
+          <label>Away team<select class="select team-select" id="goalsAway"></select></label>
+          <button class="btn-primary" id="goalsBtn">Analyze goals</button>
+        </div>
+      </div>
+      <div id="goalsResult" class="hidden">
+        <div class="grid-2">
+          <div class="card"><h3>Over / Under</h3><div id="goalsBars"></div></div>
+          <div class="card"><h3>Total goals distribution</h3><div id="goalsDist"></div>
+            <div id="goalsBtts" style="margin-top:14px"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MODELS -->
+    <section class="view" id="view-models">
+      <div class="card">
+        <div class="card-head"><h3>Model performance — chronological backtest</h3>
+          <span class="hint">Out-of-sample only · Dixon–Coles</span></div>
+        <div class="controls">
+          <label>League<select class="select league-select" id="modelLeague"></select></label>
+          <button class="btn-primary" id="modelBtn">Run backtest</button>
+        </div>
+        <div class="muted" id="modelNote">Evaluating on a sampled expanding window (every 5th match) to keep it fast. Lower log-loss / Brier is better.</div>
+      </div>
+      <div id="modelResult" class="hidden">
+        <div class="cards" id="modelCards"></div>
+        <div class="card"><h3>Confusion matrix (rows = actual H/D/A)</h3><div id="modelConf" class="table-wrap"></div></div>
+      </div>
+    </section>
+
+    <!-- DATA -->
+    <section class="view" id="view-data">
+      <div class="card">
+        <div class="card-head"><h3>Data &amp; European leagues</h3><span class="hint">Real imported results (openfootball)</span></div>
+        <div id="dataCounts" class="table-wrap">Loading…</div>
+        <p class="muted">Add more data anytime: run <code>python scripts/import_openfootball.py</code> for
+        UCL/UEL/UECL + 26 more leagues, or import any CSV (football-data.co.uk format supported)
+        from the Streamlit app's Historical Database page. The database file stays on this device only.</p>
+      </div>
+    </section>
+
+    <footer class="foot">Football Intelligence · probabilities are statistical estimates, not guaranteed outcomes · not betting advice</footer>
+  </main>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

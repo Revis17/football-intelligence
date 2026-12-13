@@ -66,6 +66,23 @@ GitHub repos (UCL/UEL/UECL + 26 more leagues, 2023-24 → 2025-26 where files ex
 matches across 31 leagues** to the local database (the DB itself stays out of git).
 Re-running the script is safe (duplicates are skipped).
 
+## Premium web app (recommended UI)
+
+A hand-built premium frontend (custom logo, dark glass dashboard — no Streamlit look)
+served by a small FastAPI backend that reuses the same prediction engine:
+
+```bash
+python api_server.py          # http://127.0.0.1:8600
+python desktop/launcher.py --premium   # same, via the desktop launcher
+```
+
+Pages: Dashboard · Match Predictor (animated probability bars) · Team Analysis ·
+League Analysis · Correct Score heatmap · Goals Probability · Model Performance
+(backtest) · Data & Leagues. Logo: `static/logo.svg` (shield + ball + probability
+bars; PNG renders in `static/` and `mobile/www/icons/`, regenerate with
+`python scripts/generate_logo.py`). The Streamlit app (`python -m streamlit run app.py`)
+remains fully available as the classic/admin interface.
+
 ## Pages
 
 | Page | What it does |

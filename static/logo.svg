@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Football Intelligence logo">
+  <defs>
+    <linearGradient id="fi-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1B2150"/>
+      <stop offset="0.45" stop-color="#111735"/>
+      <stop offset="1" stop-color="#0B0E17"/>
+    </linearGradient>
+    <linearGradient id="fi-accent" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#7C6CFF"/>
+      <stop offset="1" stop-color="#22D3EE"/>
+    </linearGradient>
+    <radialGradient id="fi-ball" cx="0.38" cy="0.32" r="0.85">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="0.55" stop-color="#E8EDF5"/>
+      <stop offset="1" stop-color="#A9B7CC"/>
+    </radialGradient>
+    <clipPath id="fi-ballclip"><circle cx="256" cy="198" r="64"/></clipPath>
+  </defs>
+
+  <!-- app-icon tile -->
+  <rect x="8" y="8" width="496" height="496" rx="112" fill="url(#fi-bg)"/>
+  <rect x="8" y="8" width="496" height="496" rx="112" fill="none" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="2"/>
+
+  <!-- shield crest -->
+  <path d="M256 78 L410 124 V252 C410 352 344 414 256 452 C168 414 102 352 102 252 V124 Z"
+        fill="#FFFFFF" fill-opacity="0.03" stroke="url(#fi-accent)" stroke-width="9" stroke-linejoin="round"/>
+
+  <!-- football -->
+  <g clip-path="url(#fi-ballclip)">
+    <circle cx="256" cy="198" r="64" fill="url(#fi-ball)"/>
+    <polygon points="256,168 285,189 274,223 238,223 227,189" fill="#0B1026"/>
+    <g stroke="#0B1026" stroke-width="5" stroke-linecap="round">
+      <line x1="256" y1="168" x2="256" y2="134"/>
+      <line x1="285" y1="189" x2="318" y2="178"/>
+      <line x1="274" y1="223" x2="295" y2="254"/>
+      <line x1="238" y1="223" x2="217" y2="254"/>
+      <line x1="227" y1="189" x2="194" y2="178"/>
+    </g>
+    <polygon points="256,124 276,140 268,162 244,162 236,140" fill="#0B1026" opacity="0.92"/>
+    <polygon points="330,168 342,190 330,210 308,202 308,182" fill="#0B1026" opacity="0.92"/>
+    <polygon points="182,168 170,190 182,210 204,202 204,182" fill="#0B1026" opacity="0.92"/>
+  </g>
+  <circle cx="256" cy="198" r="64" fill="none" stroke="#0B1026" stroke-opacity="0.18" stroke-width="3"/>
+
+  <!-- probability bars -->
+  <g fill="url(#fi-accent)">
+    <rect x="198" y="362" width="24" height="36" rx="8"/>
+    <rect x="244" y="336" width="24" height="62" rx="8"/>
+    <rect x="290" y="308" width="24" height="90" rx="8"/>
+  </g>
+  <rect x="182" y="400" width="148" height="6" rx="3" fill="#E6EAF2" opacity="0.28"/>
+</svg>

@@ -1,7 +1,7 @@
 import os
 import streamlit as st
 from data_collection.api_client import fetch_matches_v4, fetch_odds_placeholder
-from database.db import backup_db, init_db
+from database.db import backup_db, init_db, load_matches
 
 
 def render(df):
@@ -42,7 +42,7 @@ def render(df):
             from data_collection.preprocessing import clean_matches as _clean
             from database.db import insert_matches
             st.success(str(insert_matches(_clean(fetched))))
-            st.session_state["df"] = __import__("database.db", fromlist=["load_matches"]).load_matches()
+            st.session_state["df"] = load_matches()
             st.rerun()
         elif fetched is not None:
             st.info("No API key configured — nothing fetched, nothing fabricated.")

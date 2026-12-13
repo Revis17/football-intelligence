@@ -1,3 +1,4 @@
+import pandas as pd
 import streamlit as st
 from dashboard import charts
 from dashboard.components import disclaimer, prob_table, reliability_badge
@@ -11,7 +12,7 @@ def render(df):
     if df is None or len(df) == 0:
         st.warning("No data — predictor will fall back to league priors (Low reliability). "
                    "You can still enter manual expected goals below.")
-        df = df if df is not None else __import__("pandas").DataFrame(
+        df = df if df is not None else pd.DataFrame(
             columns=["date", "league", "home_team", "away_team", "home_goals", "away_goals"])
     df, league = league_filter(df)
     home, away = team_selectors(df) if len(df) else (None, None)

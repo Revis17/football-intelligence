@@ -125,6 +125,25 @@ Sat Jan 6
     assert df.iloc[0]["away_ht_goals"] == 2
 
 
+def test_openfootball_out_of_order_date_blocks_keep_year():
+    """Rescheduled matches appear out of chronological order in the files;
+    a May block after a July block must stay in the same year."""
+    m = _load_importer()
+    text = """= Test League 2023/24
+# Matches    3
+
+Sat Jul 29 2023
+  15:00  A FC  1-0 (0-0)  B FC
+Wed May 3
+  19:00  C FC  2-2 (1-1)  D FC
+Sat Dec 30
+  15:00  E FC  0-1 (0-1)  F FC
+"""
+    df, header = m.parse_openfootball(text, "Test League", season_start_year=2023)
+    assert len(df) == 3
+    assert [str(d.date()) for d in df["date"]] == ["2023-07-29", "2023-05-03", "2023-12-30"]
+
+
 def test_clean_matches_nulls_impossible_half_time_scores():
     df = pd.DataFrame([{
         "date": "2023-12-19", "league": "Süper Lig", "home_team": "A", "away_team": "B",

@@ -138,20 +138,29 @@ def build_league(df, league: str) -> dict:
     from analysis.form_analysis import recent_form
     from analysis.league_analysis import league_summary, league_table
     sub = league_subset(df, league)
-    # Standings = latest season in the data (Aug-start seasons; fallback:
-    # last 365 days for calendar-year leagues). Summary covers all seasons.
+    # Standings = latest season in the data. European league seasons start
+    # in August; if the Aug-window has <20 matches (tiny snapshot), fall
+    # back to the last 365 days (calendar-year leagues). Summary = all seasons.
     season_sub, season_label = sub, "all imported seasons"
     if len(sub) >= 20:
         maxd = pd.Timestamp(sub["date"].max())
-        start_year = maxd.year if maxd.month >= 8 else maxd.year - 1
-        cand = sub[sub["date"] >= pd.Timestamp(start_year, 8, 1)]
-        if len(cand) >= 20:
-            if len(cand) < 50:
-                cand = sub[sub["date"] >= maxd - pd.Timedelta(days=365)]
-                season_label = "last 12 months of imported data"
-            else:
+        if league in {"Eliteserien", "Allsvenskan"}:
+            # calendar-year seasons (Mar-Nov): window from Jan 1 of max year
+            cand = sub[sub["date"] >= pd.Timestamp(maxd.year, 1, 1)]
+            if len(cand) >= 20:
+                season_sub = cand
+                season_label = f"latest season (from {maxd.year}-01-01)"
+        else:
+            start_year = maxd.year if maxd.month >= 8 else maxd.year - 1
+            cand = sub[sub["date"] >= pd.Timestamp(start_year, 8, 1)]
+            if len(cand) >= 20:
+                season_sub = cand
                 season_label = f"latest season (from {start_year}-08-01)"
-            season_sub = cand
+            elif len(cand) > 0:
+                cand365 = sub[sub["date"] >= maxd - pd.Timedelta(days=365)]
+                if len(cand365) > len(cand):
+                    season_sub = cand365
+                    season_label = "last 12 months of imported data"
     table = league_table(season_sub).to_dict(orient="records")
     for row in table:  # last-5 form per team, for standings display
         row["form5"] = recent_form(sub, str(row["team"]), 5).get("form", "")

@@ -108,7 +108,26 @@ def parse_openfootball(text: str, league_name: str,
             if dm.group(3):
                 year = int(dm.group(3))
             elif current_date is not None:
-                year = current_date.year + (1 if month < current_date.month else 0)
+                # Year-less date block. Files are NOT strictly chronological
+                # (rescheduled matches appear out of order), so pick the
+                # candidate year whose date is closest to the previous block
+                # (handles both out-of-order blocks and Dec->Jan rollover).
+                candidates = {current_date.year, current_date.year + 1}
+                if season_start_year is not None:
+                    candidates.add(season_start_year)
+                    candidates.add(season_start_year + 1)
+                best = None
+                for y in candidates:
+                    try:
+                        cand = pd.Timestamp(year=y, month=month, day=day)
+                    except ValueError:
+                        continue
+                    dist = abs((cand - current_date).days)
+                    if best is None or dist < best[0]:
+                        best = (dist, y)
+                if best is None:
+                    continue
+                year = best[1]
             elif season_start_year is not None:
                 year = season_start_year
             else:

@@ -1,0 +1,64 @@
+name: Build desktop apps
+
+# Manual run, or on a version tag (v1.0.0) to also attach builds to a GitHub Release.
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            binary: dist/FootballIntelligence/FootballIntelligence.exe
+            archive: FootballIntelligence-windows-x64.zip
+          - os: macos-latest
+            binary: dist/FootballIntelligence/FootballIntelligence
+            archive: FootballIntelligence-macos.zip
+          - os: ubuntu-latest
+            binary: dist/FootballIntelligence/FootballIntelligence
+            archive: FootballIntelligence-linux-x64.tar.gz
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller pywebview
+      - name: Build with PyInstaller
+        run: python -m PyInstaller football_intelligence.spec --noconfirm --clean
+      - name: Smoke test the built app (starts server, checks it answers, exits)
+        shell: bash
+        run: |
+          BIN="${{ matrix.binary }}"
+          "$BIN" --smoke
+          echo "desktop build OK: $BIN"
+          ls -la dist/FootballIntelligence/ | head -20
+      - name: Archive (Windows/macOS zip, Linux tar.gz)
+        shell: bash
+        run: |
+          if [[ "${{ matrix.os }}" == "ubuntu-latest" ]]; then
+            tar -czf "${{ matrix.archive }}" -C dist FootballIntelligence
+          else
+            python -c "import shutil,sys; shutil.make_archive(sys.argv[1].removesuffix('.zip'),'zip','dist','FootballIntelligence')" "${{ matrix.archive }}"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.archive }}
+          path: ${{ matrix.archive }}
+      - name: Attach to GitHub Release (tags only)
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ matrix.archive }}
+          fail_on_unmatched_files: true

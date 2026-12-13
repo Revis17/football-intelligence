@@ -1,0 +1,41 @@
+name: Build iOS app (unsigned simulator build)
+
+# iOS builds need a Mac. This workflow produces an unsigned simulator .app
+# for testing. For TestFlight/App Store you must sign with your Apple
+# Developer account in Xcode or with the certificates/profiles secrets
+# described in PLATFORMS.md.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install mobile dependencies and sync Capacitor
+        working-directory: mobile
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+        run: |
+          npm install
+          if [ ! -d ios ]; then npx cap add ios; fi
+          npx cap sync
+      - name: Build for simulator (unsigned)
+        working-directory: mobile/ios
+        run: |
+          xcodebuild -project App/App.xcodeproj -scheme App \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build
+          cd build/Build/Products/Debug-iphonesimulator && zip -r "$GITHUB_WORKSPACE/FootballIntelligence-iOS-simulator.zip" App.app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FootballIntelligence-iOS-simulator.zip
+          path: FootballIntelligence-iOS-simulator.zip

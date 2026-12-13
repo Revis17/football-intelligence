@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Football Intelligence</title>
+<meta name="theme-color" content="#0e1117" />
+<meta name="description" content="Football match probabilities — statistical estimates, never guaranteed outcomes." />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="apple-touch-icon" href="icons/icon-180.png" />
+<link rel="icon" href="icons/icon-192.png" />
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, system-ui, Segoe UI, Roboto, sans-serif;
+         background: #0e1117; color: #e6edf3; min-height: 100dvh; display: grid; place-items: center; padding: 20px; }
+  main { width: 100%; max-width: 430px; }
+  h1 { font-size: 26px; margin: 8px 0 4px; }
+  p { color: #9aa5b1; line-height: 1.5; }
+  .ball { font-size: 52px; text-align: center; }
+  label { display: block; font-size: 13px; color: #9aa5b1; margin: 18px 0 6px; }
+  input { width: 100%; padding: 13px; border-radius: 10px; border: 1px solid #30363d;
+          background: #161b22; color: #e6edf3; font-size: 16px; }
+  button { width: 100%; margin-top: 14px; padding: 14px; border: 0; border-radius: 10px;
+           background: #4da3ff; color: #06121f; font-size: 16px; font-weight: 700; }
+  button.secondary { background: #21262d; color: #e6edf3; font-weight: 600; }
+  .hint { font-size: 13px; }
+  .err { color: #ff7a59; min-height: 18px; font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="ball">⚽</div>
+  <h1>Football Intelligence</h1>
+  <p>Match probabilities from statistical models. Estimates only — never guaranteed outcomes.</p>
+  <div id="status"></div>
+  <label for="url">Your app server URL</label>
+  <input id="url" type="url" inputmode="url" placeholder="https://your-app.streamlit.app" autocomplete="url" />
+  <p class="err" id="err"></p>
+  <button id="open">Open the app</button>
+  <button id="demo" class="secondary">Use a local PC server (192.168.x.x)</button>
+  <p class="hint">Deploy free: push this repo to GitHub → deploy on Streamlit Community Cloud →
+     paste that https URL here once. The URL is saved only on this device.</p>
+</main>
+<script src="app.js"></script>
+<script>
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('sw.js').catch(function () { /* optional PWA cache */ });
+  }
+</script>
+</body>
+</html>

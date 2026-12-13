@@ -1,0 +1,28 @@
+.env
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+data/database/*.db
+data/database/backups/
+data/processed/*
+!data/processed/.gitkeep
+streamlit/secrets.toml
+.DS_Store
+# Desktop builds (PyInstaller)
+dist/
+build/
+*.exe
+*.dmg
+*.msi
+# Mobile (Capacitor / Gradle / Xcode)
+mobile/node_modules/
+mobile/android/.gradle/
+mobile/android/app/build/
+mobile/android/local.properties
+mobile/ios/App/Pods/
+mobile/ios/App/DerivedData/
+mobile/ios/App/**/*.xcuserdatad/
+*.apk
+*.aab
+*.ipa

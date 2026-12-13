@@ -1,0 +1,133 @@
+date,league,home_team,away_team,home_goals,away_goals,home_ht_goals,away_ht_goals,home_xg,away_xg,home_xga,away_xga,home_shots,away_shots,is_synthetic,data_source
+2024-08-10,Synthetic Demo League,Harbor City,Valley Forge FC,4,3,2,1,2.05,1.08,1.45,1.94,8,10,true,synthetic_demo_generator
+2024-08-10,Synthetic Demo League,North United,Brookside,0,3,0,1,1.94,1.36,0.92,1.43,8,10,true,synthetic_demo_generator
+2024-08-10,Synthetic Demo League,Royal Athletic,Ironhaven,0,3,0,1,1.3,1.05,1.67,1.22,11,8,true,synthetic_demo_generator
+2024-08-10,Synthetic Demo League,Eastvale Rovers,Cedarbridge,2,0,0,0,1.89,0.82,1.02,1.87,10,4,true,synthetic_demo_generator
+2024-08-10,Synthetic Demo League,Kingsport FC,Westfield City,0,1,0,1,1.7,1.21,1.09,1.44,10,10,true,synthetic_demo_generator
+2024-08-10,Synthetic Demo League,Milltown Wanderers,Southgate Town,2,1,0,1,1.38,1.0,1.27,1.36,12,5,true,synthetic_demo_generator
+2024-08-17,Synthetic Demo League,Harbor City,Brookside,0,1,0,1,1.82,0.38,1.08,1.88,19,10,true,synthetic_demo_generator
+2024-08-17,Synthetic Demo League,Valley Forge FC,Ironhaven,0,2,0,1,0.98,0.96,1.11,2.18,14,9,true,synthetic_demo_generator
+2024-08-17,Synthetic Demo League,North United,Cedarbridge,1,1,0,0,1.47,0.93,1.43,1.97,16,9,true,synthetic_demo_generator
+2024-08-17,Synthetic Demo League,Royal Athletic,Westfield City,1,0,1,0,0.95,1.07,1.61,1.2,11,4,true,synthetic_demo_generator
+2024-08-17,Synthetic Demo League,Eastvale Rovers,Southgate Town,2,0,2,0,1.84,0.62,1.1,1.35,9,8,true,synthetic_demo_generator
+2024-08-17,Synthetic Demo League,Kingsport FC,Milltown Wanderers,5,1,1,1,1.69,0.13,0.82,1.55,15,10,true,synthetic_demo_generator
+2024-08-24,Synthetic Demo League,Harbor City,Ironhaven,0,1,0,1,1.47,0.89,1.25,1.96,9,3,true,synthetic_demo_generator
+2024-08-24,Synthetic Demo League,Brookside,Cedarbridge,0,2,0,1,1.55,0.99,0.74,1.64,7,6,true,synthetic_demo_generator
+2024-08-24,Synthetic Demo League,Valley Forge FC,Westfield City,1,1,1,1,0.99,1.19,1.44,1.4,14,10,true,synthetic_demo_generator
+2024-08-24,Synthetic Demo League,North United,Southgate Town,1,0,0,0,1.39,0.87,1.44,1.96,11,13,true,synthetic_demo_generator
+2024-08-24,Synthetic Demo League,Royal Athletic,Milltown Wanderers,1,1,1,1,2.28,1.2,0.73,1.4,8,12,true,synthetic_demo_generator
+2024-08-24,Synthetic Demo League,Eastvale Rovers,Kingsport FC,0,0,0,0,1.37,1.68,1.19,1.52,14,11,true,synthetic_demo_generator
+2024-08-31,Synthetic Demo League,Harbor City,Cedarbridge,4,2,2,1,2.21,1.24,0.22,1.74,11,12,true,synthetic_demo_generator
+2024-08-31,Synthetic Demo League,Ironhaven,Westfield City,1,0,0,0,1.34,1.67,1.24,1.46,2,9,true,synthetic_demo_generator
+2024-08-31,Synthetic Demo League,Brookside,Southgate Town,1,0,0,0,1.37,1.59,1.15,1.11,7,7,true,synthetic_demo_generator
+2024-08-31,Synthetic Demo League,Valley Forge FC,Milltown Wanderers,2,0,0,0,1.43,0.73,1.11,1.73,12,10,true,synthetic_demo_generator
+2024-08-31,Synthetic Demo League,North United,Kingsport FC,0,0,0,0,1.81,0.96,1.37,1.43,10,6,true,synthetic_demo_generator
+2024-08-31,Synthetic Demo League,Royal Athletic,Eastvale Rovers,3,1,2,0,1.2,1.09,2.0,1.68,17,8,true,synthetic_demo_generator
+2024-09-07,Synthetic Demo League,Harbor City,Westfield City,1,0,0,0,0.95,1.06,0.48,1.07,10,11,true,synthetic_demo_generator
+2024-09-07,Synthetic Demo League,Cedarbridge,Southgate Town,0,1,0,0,1.59,1.81,0.9,0.97,10,7,true,synthetic_demo_generator
+2024-09-07,Synthetic Demo League,Ironhaven,Milltown Wanderers,1,1,0,0,1.08,0.69,1.06,1.6,13,12,true,synthetic_demo_generator
+2024-09-07,Synthetic Demo League,Brookside,Kingsport FC,1,0,0,0,1.27,1.45,1.16,1.46,7,6,true,synthetic_demo_generator
+2024-09-07,Synthetic Demo League,Valley Forge FC,Eastvale Rovers,3,5,0,3,1.23,0.78,1.15,2.21,13,8,true,synthetic_demo_generator
+2024-09-07,Synthetic Demo League,North United,Royal Athletic,1,4,0,0,1.23,1.23,0.65,1.75,15,5,true,synthetic_demo_generator
+2024-09-14,Synthetic Demo League,Harbor City,Southgate Town,2,0,2,0,2.47,0.52,0.05,2.56,15,10,true,synthetic_demo_generator
+2024-09-14,Synthetic Demo League,Westfield City,Milltown Wanderers,1,2,1,1,1.86,1.51,0.8,2.58,5,8,true,synthetic_demo_generator
+2024-09-14,Synthetic Demo League,Cedarbridge,Kingsport FC,1,2,1,1,1.14,1.34,1.13,1.34,9,15,true,synthetic_demo_generator
+2024-09-14,Synthetic Demo League,Ironhaven,Eastvale Rovers,0,1,0,0,0.71,0.76,0.77,1.45,9,5,true,synthetic_demo_generator
+2024-09-14,Synthetic Demo League,Brookside,Royal Athletic,1,0,0,0,0.91,1.3,1.23,0.85,9,10,true,synthetic_demo_generator
+2024-09-14,Synthetic Demo League,Valley Forge FC,North United,2,0,0,0,1.59,1.3,1.51,1.77,6,7,true,synthetic_demo_generator
+2024-09-21,Synthetic Demo League,Harbor City,Milltown Wanderers,4,2,3,1,2.31,0.99,1.27,2.31,9,3,true,synthetic_demo_generator
+2024-09-21,Synthetic Demo League,Southgate Town,Kingsport FC,3,2,0,1,1.31,1.48,1.0,1.16,12,10,true,synthetic_demo_generator
+2024-09-21,Synthetic Demo League,Westfield City,Eastvale Rovers,1,1,1,1,1.95,1.09,1.41,2.21,10,6,true,synthetic_demo_generator
+2024-09-21,Synthetic Demo League,Cedarbridge,Royal Athletic,1,1,0,1,1.27,1.04,0.71,0.51,16,12,true,synthetic_demo_generator
+2024-09-21,Synthetic Demo League,Ironhaven,North United,3,1,2,1,1.13,1.6,1.14,1.21,8,7,true,synthetic_demo_generator
+2024-09-21,Synthetic Demo League,Brookside,Valley Forge FC,2,0,0,0,1.11,1.14,1.33,1.35,13,10,true,synthetic_demo_generator
+2024-09-28,Synthetic Demo League,Harbor City,Kingsport FC,1,0,1,0,1.34,0.93,0.98,1.64,12,9,true,synthetic_demo_generator
+2024-09-28,Synthetic Demo League,Milltown Wanderers,Eastvale Rovers,0,1,0,0,1.49,1.04,1.6,1.7,15,11,true,synthetic_demo_generator
+2024-09-28,Synthetic Demo League,Southgate Town,Royal Athletic,0,0,0,0,1.46,1.74,1.9,1.41,11,6,true,synthetic_demo_generator
+2024-09-28,Synthetic Demo League,Westfield City,North United,2,3,0,3,1.25,0.86,1.59,1.48,12,5,true,synthetic_demo_generator
+2024-09-28,Synthetic Demo League,Cedarbridge,Valley Forge FC,1,0,0,0,1.15,1.39,1.45,1.21,17,10,true,synthetic_demo_generator
+2024-09-28,Synthetic Demo League,Ironhaven,Brookside,4,1,3,0,2.03,0.97,1.14,1.83,11,8,true,synthetic_demo_generator
+2024-10-05,Synthetic Demo League,Harbor City,Eastvale Rovers,1,0,0,0,1.73,0.35,0.56,1.55,6,11,true,synthetic_demo_generator
+2024-10-05,Synthetic Demo League,Kingsport FC,Royal Athletic,3,2,1,2,1.9,0.75,1.43,1.91,12,14,true,synthetic_demo_generator
+2024-10-05,Synthetic Demo League,Milltown Wanderers,North United,1,2,0,1,1.33,1.96,1.43,1.1,6,8,true,synthetic_demo_generator
+2024-10-05,Synthetic Demo League,Southgate Town,Valley Forge FC,1,2,1,0,1.18,1.16,1.37,1.56,6,11,true,synthetic_demo_generator
+2024-10-05,Synthetic Demo League,Westfield City,Brookside,4,1,1,0,1.53,1.05,0.89,1.62,14,10,true,synthetic_demo_generator
+2024-10-05,Synthetic Demo League,Cedarbridge,Ironhaven,0,3,0,1,0.46,1.19,1.39,1.4,5,12,true,synthetic_demo_generator
+2024-10-12,Synthetic Demo League,Harbor City,Royal Athletic,2,1,2,1,1.67,0.9,0.62,1.14,8,10,true,synthetic_demo_generator
+2024-10-12,Synthetic Demo League,Eastvale Rovers,North United,0,2,0,2,1.84,1.68,1.24,1.57,8,6,true,synthetic_demo_generator
+2024-10-12,Synthetic Demo League,Kingsport FC,Valley Forge FC,0,1,0,0,1.33,1.92,1.22,1.94,8,5,true,synthetic_demo_generator
+2024-10-12,Synthetic Demo League,Milltown Wanderers,Brookside,5,1,4,1,1.53,0.97,0.77,0.92,10,7,true,synthetic_demo_generator
+2024-10-12,Synthetic Demo League,Southgate Town,Ironhaven,1,3,0,1,1.84,0.99,1.37,1.05,9,8,true,synthetic_demo_generator
+2024-10-12,Synthetic Demo League,Westfield City,Cedarbridge,4,1,3,1,2.1,0.6,1.38,2.22,15,6,true,synthetic_demo_generator
+2024-10-19,Synthetic Demo League,Harbor City,North United,1,2,1,2,1.49,0.67,0.74,1.74,10,12,true,synthetic_demo_generator
+2024-10-19,Synthetic Demo League,Royal Athletic,Valley Forge FC,1,1,1,0,1.3,1.23,0.69,1.57,11,6,true,synthetic_demo_generator
+2024-10-19,Synthetic Demo League,Eastvale Rovers,Brookside,2,3,1,0,1.3,0.7,1.87,1.6,13,7,true,synthetic_demo_generator
+2024-10-19,Synthetic Demo League,Kingsport FC,Ironhaven,3,1,3,0,1.53,1.17,0.64,2.13,15,16,true,synthetic_demo_generator
+2024-10-19,Synthetic Demo League,Milltown Wanderers,Cedarbridge,0,2,0,1,1.29,1.22,0.4,2.13,8,5,true,synthetic_demo_generator
+2024-10-19,Synthetic Demo League,Southgate Town,Westfield City,0,3,0,1,1.0,2.3,0.97,1.59,9,11,true,synthetic_demo_generator
+2024-10-26,Synthetic Demo League,Valley Forge FC,Harbor City,1,1,0,0,1.41,1.38,1.25,0.3,11,6,true,synthetic_demo_generator
+2024-10-26,Synthetic Demo League,Brookside,North United,2,0,2,0,1.18,1.23,1.88,1.17,15,12,true,synthetic_demo_generator
+2024-10-26,Synthetic Demo League,Ironhaven,Royal Athletic,0,3,0,0,0.94,1.07,1.8,1.61,11,8,true,synthetic_demo_generator
+2024-10-26,Synthetic Demo League,Cedarbridge,Eastvale Rovers,2,3,1,2,1.0,1.77,1.43,1.14,10,7,true,synthetic_demo_generator
+2024-10-26,Synthetic Demo League,Westfield City,Kingsport FC,4,5,0,0,0.82,1.38,1.36,1.67,11,12,true,synthetic_demo_generator
+2024-10-26,Synthetic Demo League,Southgate Town,Milltown Wanderers,1,0,0,0,1.25,0.87,0.95,1.02,13,10,true,synthetic_demo_generator
+2024-11-02,Synthetic Demo League,Brookside,Harbor City,1,1,1,0,0.58,1.11,1.56,1.44,8,7,true,synthetic_demo_generator
+2024-11-02,Synthetic Demo League,Ironhaven,Valley Forge FC,3,2,3,0,1.05,1.22,1.64,1.86,8,10,true,synthetic_demo_generator
+2024-11-02,Synthetic Demo League,Cedarbridge,North United,0,2,0,0,1.12,1.78,1.93,1.17,8,15,true,synthetic_demo_generator
+2024-11-02,Synthetic Demo League,Westfield City,Royal Athletic,1,1,0,1,1.56,1.51,1.25,1.61,11,17,true,synthetic_demo_generator
+2024-11-02,Synthetic Demo League,Southgate Town,Eastvale Rovers,2,2,0,1,1.18,1.63,0.98,1.59,15,11,true,synthetic_demo_generator
+2024-11-02,Synthetic Demo League,Milltown Wanderers,Kingsport FC,0,0,0,0,0.71,1.35,1.57,0.3,11,12,true,synthetic_demo_generator
+2024-11-09,Synthetic Demo League,Ironhaven,Harbor City,0,0,0,0,0.74,1.21,2.11,1.63,7,13,true,synthetic_demo_generator
+2024-11-09,Synthetic Demo League,Cedarbridge,Brookside,0,1,0,1,0.98,1.01,1.32,1.08,8,12,true,synthetic_demo_generator
+2024-11-09,Synthetic Demo League,Westfield City,Valley Forge FC,2,0,1,0,2.69,0.93,1.12,1.25,11,13,true,synthetic_demo_generator
+2024-11-09,Synthetic Demo League,Southgate Town,North United,0,0,0,0,1.24,1.49,1.29,0.59,7,12,true,synthetic_demo_generator
+2024-11-09,Synthetic Demo League,Milltown Wanderers,Royal Athletic,0,4,0,3,1.5,1.82,1.61,0.92,9,14,true,synthetic_demo_generator
+2024-11-09,Synthetic Demo League,Kingsport FC,Eastvale Rovers,1,1,1,1,1.62,1.21,0.76,1.83,9,4,true,synthetic_demo_generator
+2024-11-16,Synthetic Demo League,Cedarbridge,Harbor City,1,1,1,1,1.04,1.65,1.96,0.86,7,9,true,synthetic_demo_generator
+2024-11-16,Synthetic Demo League,Westfield City,Ironhaven,2,1,1,1,1.19,1.2,1.37,1.47,12,7,true,synthetic_demo_generator
+2024-11-16,Synthetic Demo League,Southgate Town,Brookside,1,2,1,2,1.56,0.84,1.29,1.6,15,10,true,synthetic_demo_generator
+2024-11-16,Synthetic Demo League,Milltown Wanderers,Valley Forge FC,2,0,0,0,1.07,1.13,1.88,0.74,15,10,true,synthetic_demo_generator
+2024-11-16,Synthetic Demo League,Kingsport FC,North United,0,2,0,1,1.36,1.21,0.78,1.9,18,6,true,synthetic_demo_generator
+2024-11-16,Synthetic Demo League,Eastvale Rovers,Royal Athletic,1,1,0,0,1.41,1.86,0.8,1.65,6,7,true,synthetic_demo_generator
+2024-11-23,Synthetic Demo League,Westfield City,Harbor City,1,1,1,1,1.56,1.6,1.3,1.62,14,8,true,synthetic_demo_generator
+2024-11-23,Synthetic Demo League,Southgate Town,Cedarbridge,2,2,0,0,2.12,1.07,1.0,1.33,10,12,true,synthetic_demo_generator
+2024-11-23,Synthetic Demo League,Milltown Wanderers,Ironhaven,0,1,0,1,1.58,0.97,1.43,1.56,9,8,true,synthetic_demo_generator
+2024-11-23,Synthetic Demo League,Kingsport FC,Brookside,0,0,0,0,1.93,1.11,0.74,1.17,13,7,true,synthetic_demo_generator
+2024-11-23,Synthetic Demo League,Eastvale Rovers,Valley Forge FC,1,0,0,0,0.66,1.21,1.32,0.9,10,4,true,synthetic_demo_generator
+2024-11-23,Synthetic Demo League,Royal Athletic,North United,4,1,3,1,1.49,1.55,1.3,1.72,14,8,true,synthetic_demo_generator
+2024-11-30,Synthetic Demo League,Southgate Town,Harbor City,0,1,0,0,1.02,1.6,1.62,1.18,10,9,true,synthetic_demo_generator
+2024-11-30,Synthetic Demo League,Milltown Wanderers,Westfield City,4,1,3,1,1.05,1.47,2.53,1.22,13,9,true,synthetic_demo_generator
+2024-11-30,Synthetic Demo League,Kingsport FC,Cedarbridge,3,0,0,0,2.46,1.05,1.04,2.44,18,8,true,synthetic_demo_generator
+2024-11-30,Synthetic Demo League,Eastvale Rovers,Ironhaven,1,1,1,1,1.38,1.16,1.04,2.08,11,5,true,synthetic_demo_generator
+2024-11-30,Synthetic Demo League,Royal Athletic,Brookside,2,2,1,2,1.54,0.85,1.17,1.86,10,14,true,synthetic_demo_generator
+2024-11-30,Synthetic Demo League,North United,Valley Forge FC,1,2,0,1,2.12,0.86,0.81,1.55,14,8,true,synthetic_demo_generator
+2024-12-07,Synthetic Demo League,Milltown Wanderers,Harbor City,0,4,0,2,0.63,1.77,1.74,1.43,5,7,true,synthetic_demo_generator
+2024-12-07,Synthetic Demo League,Kingsport FC,Southgate Town,0,1,0,0,0.76,0.48,1.59,1.64,11,9,true,synthetic_demo_generator
+2024-12-07,Synthetic Demo League,Eastvale Rovers,Westfield City,0,1,0,1,1.54,2.35,1.19,1.03,15,10,true,synthetic_demo_generator
+2024-12-07,Synthetic Demo League,Royal Athletic,Cedarbridge,2,1,1,0,2.27,1.32,0.92,0.99,12,5,true,synthetic_demo_generator
+2024-12-07,Synthetic Demo League,North United,Ironhaven,2,1,1,1,0.88,1.03,1.38,1.26,8,14,true,synthetic_demo_generator
+2024-12-07,Synthetic Demo League,Valley Forge FC,Brookside,2,0,1,0,1.38,1.27,0.61,1.61,14,17,true,synthetic_demo_generator
+2024-12-14,Synthetic Demo League,Kingsport FC,Harbor City,0,1,0,1,1.26,1.23,1.07,1.62,13,10,true,synthetic_demo_generator
+2024-12-14,Synthetic Demo League,Eastvale Rovers,Milltown Wanderers,1,3,0,1,0.77,0.37,0.93,2.13,4,8,true,synthetic_demo_generator
+2024-12-14,Synthetic Demo League,Royal Athletic,Southgate Town,2,2,0,2,1.7,1.23,0.69,1.93,15,9,true,synthetic_demo_generator
+2024-12-14,Synthetic Demo League,North United,Westfield City,1,0,0,0,0.96,0.85,1.26,0.99,11,13,true,synthetic_demo_generator
+2024-12-14,Synthetic Demo League,Valley Forge FC,Cedarbridge,4,1,2,0,1.88,1.19,0.66,2.15,9,8,true,synthetic_demo_generator
+2024-12-14,Synthetic Demo League,Brookside,Ironhaven,3,1,0,0,1.35,1.52,1.29,1.07,11,6,true,synthetic_demo_generator
+2024-12-21,Synthetic Demo League,Eastvale Rovers,Harbor City,0,0,0,0,1.04,1.89,1.32,1.57,10,11,true,synthetic_demo_generator
+2024-12-21,Synthetic Demo League,Royal Athletic,Kingsport FC,1,0,1,0,0.76,1.5,0.73,1.33,15,14,true,synthetic_demo_generator
+2024-12-21,Synthetic Demo League,North United,Milltown Wanderers,1,0,0,0,1.9,0.9,1.06,1.55,11,19,true,synthetic_demo_generator
+2024-12-21,Synthetic Demo League,Valley Forge FC,Southgate Town,0,0,0,0,2.22,0.98,1.09,2.14,11,10,true,synthetic_demo_generator
+2024-12-21,Synthetic Demo League,Brookside,Westfield City,2,2,1,0,1.6,2.0,1.2,1.11,10,11,true,synthetic_demo_generator
+2024-12-21,Synthetic Demo League,Ironhaven,Cedarbridge,2,0,1,0,2.58,0.55,0.26,2.19,8,7,true,synthetic_demo_generator
+2024-12-28,Synthetic Demo League,Royal Athletic,Harbor City,2,2,0,1,1.8,1.27,1.61,1.21,11,8,true,synthetic_demo_generator
+2024-12-28,Synthetic Demo League,North United,Eastvale Rovers,1,0,1,0,1.23,0.68,1.02,1.55,15,10,true,synthetic_demo_generator
+2024-12-28,Synthetic Demo League,Valley Forge FC,Kingsport FC,1,2,1,1,1.36,1.32,1.34,1.47,6,13,true,synthetic_demo_generator
+2024-12-28,Synthetic Demo League,Brookside,Milltown Wanderers,1,3,0,2,1.18,0.43,1.41,1.87,7,4,true,synthetic_demo_generator
+2024-12-28,Synthetic Demo League,Ironhaven,Southgate Town,1,1,1,0,1.86,1.34,0.79,1.03,13,12,true,synthetic_demo_generator
+2024-12-28,Synthetic Demo League,Cedarbridge,Westfield City,1,1,0,1,1.39,1.79,1.69,1.02,10,12,true,synthetic_demo_generator
+2025-01-04,Synthetic Demo League,North United,Harbor City,0,1,0,1,1.39,1.97,0.7,1.45,8,4,true,synthetic_demo_generator
+2025-01-04,Synthetic Demo League,Valley Forge FC,Royal Athletic,0,0,0,0,1.84,1.45,1.48,1.03,6,10,true,synthetic_demo_generator
+2025-01-04,Synthetic Demo League,Brookside,Eastvale Rovers,1,2,1,0,1.6,0.95,0.81,1.14,11,7,true,synthetic_demo_generator
+2025-01-04,Synthetic Demo League,Ironhaven,Kingsport FC,0,1,0,1,1.53,1.05,2.39,0.92,12,7,true,synthetic_demo_generator
+2025-01-04,Synthetic Demo League,Cedarbridge,Milltown Wanderers,1,1,0,0,1.65,1.44,1.57,1.33,7,5,true,synthetic_demo_generator
+2025-01-04,Synthetic Demo League,Westfield City,Southgate Town,4,1,2,0,1.72,0.42,1.27,1.73,12,11,true,synthetic_demo_generator

@@ -1,0 +1,141 @@
+# Football Intelligence & Probability Engine
+
+A modular football match-probability platform: Poisson and Dixon–Coles score
+models, Elo ratings, an xG model, machine-learning classifiers and a validated
+ensemble — wrapped in a 9-page Streamlit dashboard with SQLite storage.
+
+> **Important:** every output is a **statistical probability** estimated from
+> the data you load. Probabilities are not guaranteed outcomes, and a positive
+> expected value is a long-run expectation, never a guaranteed profit.
+
+## Quick start
+
+```bash
+cd football-intelligence
+python -m venv .venv            # optional but recommended
+# Windows: .venv\Scripts\activate    macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+python scripts/generate_sample_data.py   # (re)creates the SYNTHETIC demo dataset
+python -m streamlit run app.py
+```
+
+Open the URL Streamlit prints (usually http://localhost:8501). On first run the
+app auto-loads `data/raw/sample_synthetic_matches.csv` into SQLite and shows a
+warning banner, because that data is **synthetic demo data only** (fictional
+teams, simulated results, `is_synthetic=true` on every row).
+
+## Platforms: PC · Android · iOS · GitHub
+
+One service, every device — full guide in **[PLATFORMS.md](PLATFORMS.md)**.
+
+- **PC:** `python desktop/launcher.py` (native window/browser), or build a real
+  `.exe`/`.app` with `scripts/build_desktop.ps1` / `.sh` (PyInstaller, `football_intelligence.spec`)
+- **Android & iOS:** Capacitor shell in `mobile/` (+ installable PWA start page) loading
+  your deployed Streamlit URL — free hosting via GitHub → Streamlit Community Cloud
+- **GitHub:** local git repo included; GitHub Actions run CI on every push and build
+  desktop/Android/iOS artifacts (attached to a Release when you push a `v*` tag)
+
+## Pages
+
+| Page | What it does |
+|---|---|
+| Dashboard | League table, headline aggregates, team goals-trend chart |
+| Match Predictor | 1X2 ensemble probabilities, λ + confidence intervals, factors, reliability, optional odds EV, manual λ override, optional ML |
+| Team Analysis | Last-5/10 form, home/away splits, GF/GA averages, Elo, xG if present, rest days, congestion, head-to-head |
+| League Analysis | Outcome percentages, scoring averages, table, recent matches, xG missing rate |
+| Correct Score Explorer | Score heatmap (0–8), buckets incl. “other”, ranked top scores |
+| Goals Probability | Over/Under 0.5–4.5, BTTS, total-goals distribution, half-time goals if HT data exists |
+| Model Performance | Chronological backtests (expanding-window score models + ML), accuracy/log-loss/Brier/RPS, confusion matrix, calibration |
+| Historical Database | CSV import, manual entry (Pydantic-validated), load synthetic demo, DB backup, duplicate-safe storage |
+| Settings | ρ, half-life, xG toggle, matrix size, disable models, API status |
+
+## Models (and the maths)
+
+- **Poisson** (`models/poisson.py`) — `P(k)=e^{-λ}λ^k/k!`, computed in the log
+  domain. Score matrix is the outer product; truncation beyond the grid is
+  reported as tail probability, never silently renormalised away (the
+  renormalised variant is explicit).
+- **Dixon–Coles** (`models/dixon_coles.py`) — τ-correction for the low-score
+  cells (0-0, 0-1, 1-0, 1-1) with parameter ρ (default −0.10, shown in the UI).
+- **Attack/defence strengths** (`models/strength.py`) — time-weighted
+  (half-life configurable), league-relative λ from home/away splits. Teams with
+  no history fall back to league averages and are flagged via prior-match counts.
+- **Elo** (`models/elo.py`) — home advantage (65 pts), K=20, goal-margin
+  dampening; converted to 1X2 with an explicit draw model (max 26% at equality).
+- **xG model** (`models/xg_model.py`) — uses xG/xGA **only if coverage ≥ 50%**;
+  otherwise falls back to goals and says so. xG is never fabricated.
+- **ML** (`models/machine_learning.py`) — leakage-free expanding features
+  (Elo diff, λ log-ratio, attack/defence ratios, form, rest diff…). Logistic
+  regression, random forest, histogram gradient boosting; XGBoost/LightGBM if
+  installed (optional dependencies, detected automatically).
+- **Ensemble** (`models/ensemble.py`) — weights ∝ 1/(out-of-sample log loss)
+  when validation scores exist, otherwise equal weights (labelled as such).
+  Models can be disabled in Settings.
+
+Half-time markets are computed **only** when the loaded data contains real
+half-time goals; otherwise the UI says they are unavailable.
+
+## Data format
+
+CSV needs at least: `date, home_team, away_team, home_goals, away_goals`.
+Common aliases are accepted (`FTHG/FTAG`, `HG/AG`, …). Optional columns
+(`home_ht_goals`, `home_xg`, `home_xga`, shots, possession, corners, cards…)
+stay **missing** when absent — nothing is invented. Provenance columns
+`is_synthetic` and `data_source` distinguish demo/manual/API data.
+
+External API: copy `.env.example` → `.env`, set `FOOTBALL_DATA_API_KEY`
+(football-data.org v4). Without a key the client returns no data with a clear
+warning. Keys are read from the environment only — never hard-coded.
+
+## Database
+
+SQLite (`data/database/football.db`) with tables for leagues, teams, matches
+(unique on date+home+away+league → duplicates are ignored), team stats,
+predictions, model evaluations, API sources and model versions. Schema is
+created safely on startup (`CREATE TABLE IF NOT EXISTS`); backups are one click
+on the Historical Database page.
+
+## Testing
+
+```bash
+python -m pytest tests -q
+python scripts/smoke_test_ui.py   # headless check of all 9 pages + a live prediction
+```
+
+The suite (35 tests) independently validates Poisson PMFs against SciPy and
+closed-form values, Dixon–Coles τ cells, 1X2/BTTS/Over-Under identities,
+matrix sums, the analytic BTTS/product formulas, Elo/ensemble maths, ML
+leakage-freedom, chronological backtesting, odds EV, CSV aliases, Pydantic
+validation and SQLite duplicate protection.
+
+## Project layout
+
+```
+app.py                  Streamlit entry point (9 pages via sidebar)
+models/                 poisson, dixon_coles, strength, elo, xg_model, machine_learning, ensemble
+prediction/             match_predictor, score_matrix, probability_engine, goals_analysis, uncertainty
+data_collection/        csv_importer, api_client, data_validation (Pydantic), preprocessing
+analysis/               team_analysis, league_analysis, form_analysis, odds_analysis
+evaluation/             backtesting, metrics, calibration
+database/               schema, db (SQLite)
+dashboard/              charts (Plotly), components, pages/*
+data/raw/sample_synthetic_matches.csv   SYNTHETIC demo data (132 fictional matches)
+tests/                  pytest suite
+scripts/                generate_sample_data.py, smoke_test_ui.py
+```
+
+## Limitations (read before trusting any number)
+
+- λ estimates from thin splits (few prior venue matches) are imprecise — the
+  reliability badge (High/Moderate/Low) is computed from actual prior counts,
+  data completeness, model agreement and validation loss; it describes *data
+  reliability*, not the chance an outcome occurs.
+- The simple attack/defence estimator is a transparent baseline, not a fitted
+  Dixon–Coles maximum-likelihood model; ρ is a parameter you set, not estimated.
+- ML needs enough history (≥ ~40 feature rows incl. all classes) and its
+  backtest uses a chronological 80/20 split — small samples will be noisy.
+- Odds EV assumes the quoted odds are obtainable; margin removal here is the
+  proportional method.
+- The demo dataset is synthetic and must never be quoted as real football data.
+
+Python 3.11+ (developed and verified on 3.14).

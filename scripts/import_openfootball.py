@@ -31,8 +31,8 @@ from data_collection.preprocessing import clean_matches  # noqa: E402
 from database.db import insert_matches, load_matches  # noqa: E402
 
 RAW_BASE = "https://raw.githubusercontent.com/openfootball/{repo}/master/{path}"
-STD_SEASONS = ["2023-24", "2024-25", "2025-26"]
-CAL_SEASONS = ["2023", "2024", "2025"]  # calendar-year leagues (Norway, Sweden)
+STD_SEASONS = ["2023-24", "2024-25", "2025-26", "2026-27"]
+CAL_SEASONS = ["2023", "2024", "2025", "2026"]  # calendar-year leagues (Norway, Sweden)
 
 # registry key -> (openfootball repo, path template with {season}, seasons)
 REPO_MAP: dict[str, tuple[str, str, list[str]]] = {

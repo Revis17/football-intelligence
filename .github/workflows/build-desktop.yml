@@ -44,11 +44,13 @@ jobs:
           "$BIN" --smoke
           echo "desktop build OK: $BIN"
           ls -la dist/FootballIntelligence/ | head -20
-      - name: Archive (Windows/macOS zip, Linux tar.gz)
+      - name: Archive (Windows folder zip, macOS .app zip, Linux tar.gz)
         shell: bash
         run: |
           if [[ "${{ matrix.os }}" == "ubuntu-latest" ]]; then
             tar -czf "${{ matrix.archive }}" -C dist FootballIntelligence
+          elif [[ "${{ matrix.os }}" == "macos-latest" ]]; then
+            python -c "import shutil,sys; shutil.make_archive(sys.argv[1].removesuffix('.zip'),'zip','dist','FootballIntelligence.app')" "${{ matrix.archive }}"
           else
             python -c "import shutil,sys; shutil.make_archive(sys.argv[1].removesuffix('.zip'),'zip','dist','FootballIntelligence')" "${{ matrix.archive }}"
           fi

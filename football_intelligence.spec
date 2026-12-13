@@ -59,3 +59,21 @@ coll = COLLECT(
     upx=False,
     name="FootballIntelligence",
 )
+
+# macOS: also wrap the onedir build into a proper FootballIntelligence.app
+# bundle (drag to Applications, double-click to open). Windows/Linux ignore this.
+import sys
+
+if sys.platform == "darwin":
+    app = BUNDLE(
+        coll,
+        name="FootballIntelligence.app",
+        icon=None,
+        bundle_identifier="com.footballintelligence.app",
+        info_plist={
+            "CFBundleDisplayName": "Football Intelligence",
+            "CFBundleName": "FootballIntelligence",
+            "NSHighResolutionCapable": "True",
+            "NSPrincipalClass": "NSApplication",
+        },
+    )

@@ -12,12 +12,14 @@
 5. The app opens in its own window. No Python needed.
 
 ## 🍎 macOS
-1. Download **`FootballIntelligence-macos.zip`**.
-2. Double-click to unzip → open the `FootballIntelligence` folder.
-3. **First run only** (unsigned build, Gatekeeper warning): right-click
-   `FootballIntelligence` → **Open** → **Open** again. Or in Terminal:
-   `xattr -dr com.apple.quarantine FootballIntelligence` then `./FootballIntelligence`
-4. The app opens in its own window. No Python needed.
+1. Download **`FootballIntelligence-macos.zip`** (from v1.0.1) → double-click to unzip.
+   You get **`FootballIntelligence.app`**.
+2. Drag `FootballIntelligence.app` into your **Applications** folder.
+3. **First run only** (unsigned build, Gatekeeper warning): right-click the app →
+   **Open** → **Open** again. Or in Terminal:
+   `xattr -dr com.apple.quarantine /Applications/FootballIntelligence.app`
+4. Double-click the app any time after that. No Python needed.
+   (Older release: v1.0.0 macOS zip contains the raw binary folder instead of the .app.)
 
 ## 🐧 Linux
 1. Download **`FootballIntelligence-linux-x64.tar.gz`**.

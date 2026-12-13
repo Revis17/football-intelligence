@@ -4,6 +4,7 @@ from __future__ import annotations
 import logging
 import shutil
 import sqlite3
+import sys
 from pathlib import Path
 
 import pandas as pd
@@ -11,7 +12,12 @@ import pandas as pd
 from database.schema import SCHEMA
 
 log = logging.getLogger(__name__)
-DEFAULT_DB = Path(__file__).resolve().parents[1] / "data" / "database" / "football.db"
+if getattr(sys, "frozen", False):
+    # PyInstaller desktop build: keep the DB writable next to the .exe,
+    # never inside the read-only-ish bundle directory.
+    DEFAULT_DB = Path(sys.executable).resolve().parent / "data" / "database" / "football.db"
+else:
+    DEFAULT_DB = Path(__file__).resolve().parents[1] / "data" / "database" / "football.db"
 
 MATCH_COLUMNS = ["date", "league", "home_team", "away_team", "home_goals", "away_goals",
                  "home_ht_goals", "away_ht_goals", "home_xg", "away_xg", "home_xga", "away_xga",

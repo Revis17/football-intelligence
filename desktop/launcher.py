@@ -35,13 +35,31 @@ def free_port() -> int:
         return int(s.getsockname()[1])
 
 
+def _streamlit_entry() -> int | None:
+    """Frozen-exe re-invocation: a PyInstaller exe cannot run
+    `python -m streamlit` (it would restart the launcher instead), so the
+    launcher spawns itself with a hidden token and this branch hands the
+    remaining argv to Streamlit's own CLI entry point."""
+    if getattr(sys, "frozen", False) and len(sys.argv) > 1 and sys.argv[1] == "__streamlit__":
+        from streamlit.web.cli import main as streamlit_main
+        sys.argv = [sys.argv[0]] + sys.argv[2:]
+        streamlit_main()
+        return 0
+    return None
+
+
 def start_server(root: Path, port: int) -> subprocess.Popen:
     app = root / "app.py"
     if not app.exists():
         raise FileNotFoundError(f"app.py not found under {root}")
-    cmd = [sys.executable, "-m", "streamlit", "run", str(app),
-           "--server.port", str(port), "--server.headless", "true",
-           "--server.address", "127.0.0.1", "--browser.gatherUsageStats", "false"]
+    if getattr(sys, "frozen", False):
+        cmd = [sys.executable, "__streamlit__", "run", str(app),
+               "--server.port", str(port), "--server.headless", "true",
+               "--server.address", "127.0.0.1", "--browser.gatherUsageStats", "false"]
+    else:
+        cmd = [sys.executable, "-m", "streamlit", "run", str(app),
+               "--server.port", str(port), "--server.headless", "true",
+               "--server.address", "127.0.0.1", "--browser.gatherUsageStats", "false"]
     return subprocess.Popen(cmd, cwd=str(root),
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
@@ -61,6 +79,9 @@ def wait_ready(port: int, timeout: float = 90.0) -> bool:
 
 
 def main() -> int:
+    entry = _streamlit_entry()
+    if entry is not None:
+        return entry
     parser = argparse.ArgumentParser(description="Football Intelligence desktop launcher")
     parser.add_argument("--browser", action="store_true", help="open in browser instead of native window")
     parser.add_argument("--smoke", action="store_true", help="start server, verify, shut down")

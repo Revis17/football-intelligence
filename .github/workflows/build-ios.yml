@@ -29,7 +29,7 @@ jobs:
       - name: Build for simulator (unsigned)
         working-directory: mobile/ios
         run: |
-          xcodebuild -project App/App.xcodeproj -scheme App \
+          xcodebuild -workspace App/App.xcworkspace -scheme App \
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \

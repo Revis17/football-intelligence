@@ -74,6 +74,20 @@ def _load_importer():
     return mod
 
 
+def test_iso_date_csv_import_not_swapped_or_crashing(tmp_path):
+    """Regression: ISO dates must parse exactly (dayfirst must not apply)."""
+    p = tmp_path / "iso.csv"
+    p.write_text(
+        "date,league,home_team,away_team,home_goals,away_goals\n"
+        "2024-08-10,Test,A,B,1,0\n"
+        "2024-09-07,Test,C,D,2,2\n"
+        "2024-12-25,Test,E,F,0,1\n",
+        encoding="utf-8",
+    )
+    df = import_csv(str(p))
+    assert [str(d.date()) for d in df["date"]] == ["2024-08-10", "2024-09-07", "2024-12-25"]
+
+
 def test_openfootball_format_a_home_v_away():
     m = _load_importer()
     text = """= Test League 2024/25

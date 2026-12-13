@@ -3,6 +3,7 @@ columns become NaN — never invented statistics."""
 from __future__ import annotations
 
 import logging
+import re
 
 import pandas as pd
 
@@ -56,9 +57,14 @@ def import_csv(path_or_buffer) -> pd.DataFrame:
                          f"Found: {list(df.columns)}")
     if "league" not in df.columns:
         df["league"] = "Unknown"
-    # dayfirst=True: European sources (e.g. football-data.co.uk) use
-    # DD/MM/YYYY; ISO dates (YYYY-MM-DD) are unaffected by dayfirst.
-    df["date"] = pd.to_datetime(df["date"], errors="raise", dayfirst=True)
+    # Format-aware parsing: ISO (YYYY-MM-DD) must NOT use dayfirst (strict
+    # pandas format inference mis-parses it as %Y-%d-%m and crashes on
+    # single-digit days); European slash dates are DD/MM/YYYY.
+    sample = str(df["date"].dropna().iloc[0]) if df["date"].notna().any() else ""
+    if re.match(r"^\d{4}-\d{2}-\d{2}", sample):
+        df["date"] = pd.to_datetime(df["date"], errors="raise", format="ISO8601")
+    else:
+        df["date"] = pd.to_datetime(df["date"], errors="raise", dayfirst=True, format="mixed")
     for c in ["home_goals", "away_goals"] + OPTIONAL_NUMERIC:
         if c not in df.columns:
             df[c] = pd.NA

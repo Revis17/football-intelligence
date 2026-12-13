@@ -111,6 +111,20 @@ Sat Jan 6
     assert df.iloc[0]["away_ht_goals"] == 2
 
 
+def test_clean_matches_nulls_impossible_half_time_scores():
+    df = pd.DataFrame([{
+        "date": "2023-12-19", "league": "Süper Lig", "home_team": "A", "away_team": "B",
+        "home_goals": 0, "away_goals": 3, "home_ht_goals": 1, "away_ht_goals": 1,
+    }, {
+        "date": "2024-08-16", "league": "Premier League", "home_team": "C", "away_team": "D",
+        "home_goals": 2, "away_goals": 1, "home_ht_goals": 1, "away_ht_goals": 0,
+    }])
+    out = clean_matches(df)
+    assert pd.isna(out.loc[out["home_team"] == "A", "home_ht_goals"].iloc[0])
+    assert out.loc[out["home_team"] == "A", "home_goals"].iloc[0] == 0  # FT untouched
+    assert out.loc[out["home_team"] == "C", "home_ht_goals"].iloc[0] == 1  # valid HT kept
+
+
 def test_div_to_league_covers_top5():
     for code in ["E0", "SP1", "D1", "I1", "F1"]:
         assert code in DIV_TO_LEAGUE

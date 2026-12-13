@@ -18,6 +18,12 @@ def clean_matches(df: pd.DataFrame) -> pd.DataFrame:
     d = d[d["home_team"].str.lower() != d["away_team"].str.lower()]
     d["home_goals"] = d["home_goals"].astype(int)
     d["away_goals"] = d["away_goals"].astype(int)
+    # Impossible half-time values (HT > FT) are source errors: treat the HT
+    # value as missing rather than inventing a correction. Full-time stands.
+    for ht_col, ft_col in [("home_ht_goals", "home_goals"), ("away_ht_goals", "away_goals")]:
+        if ht_col in d.columns:
+            d[ht_col] = pd.to_numeric(d[ht_col], errors="coerce")
+            d.loc[d[ht_col] > d[ft_col], ht_col] = pd.NA
     d = d.sort_values("date").drop_duplicates(
         subset=["date", "home_team", "away_team", "league"], keep="first")
     return d.reset_index(drop=True)

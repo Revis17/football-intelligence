@@ -47,6 +47,10 @@ function wireCascade(leagueEl, teamEls, onChange) {
     let first = null;
     for (const [el, keep] of teamEls) {
       const teams = await fillTeams(league, el, keep ? el.value : null);
+      if (el.id === "matchesTeam") {
+        el.insertAdjacentHTML("afterbegin", '<option value="">All teams</option>');
+        el.value = "";
+      }
       if (!first) first = teams[0];
       if (keep && first && el.value === teams[0] && teams.length > 1 && el !== teamEls[0][0]) {
         // away selector defaults to a different team than home
@@ -65,6 +69,17 @@ function wireCascade(leagueEl, teamEls, onChange) {
 }
 
 /* ---------------- rendering helpers ---------------- */
+function miniPills(s) {
+  return [...(s || "")].map(ch =>
+    `<span class="fp fp-sm fp-${ch === "W" || ch === "D" || ch === "L" ? ch : "D"}">${ch}</span>`).join("");
+}
+const STANDINGS_COLS = [
+  { key: "team", label: "#" }, { key: "P", label: "P", num: 1 }, { key: "W", label: "W", num: 1 },
+  { key: "D", label: "D", num: 1 }, { key: "L", label: "L", num: 1 }, { key: "GF", label: "GF", num: 1 },
+  { key: "GA", label: "GA", num: 1 }, { key: "GD", label: "GD", num: 1 }, { key: "Pts", label: "Pts", num: 1 },
+  { key: "form5", label: "Form", fmt: (v) => miniPills(v) },
+];
+
 function tableHTML(rows, cols) {
   const head = cols.map(c => `<th class="${c.num ? "num" : ""}">${c.label}</th>`).join("");
   const body = rows.map(r => "<tr>" + cols.map(c => {
@@ -159,6 +174,7 @@ const VIEW_TITLES = {
   predictor: ["Match Predictor", "Ensemble probabilities for your fixture."],
   team: ["Team Analysis", "Form, splits and efficiency."],
   league: ["League Analysis", "Tables and scoring patterns."],
+  matches: ["Matches & Results", "Browse every match — click for full detail."],
   scores: ["Correct Score Explorer", "Full scoreline probability grid."],
   goals: ["Goals Probability", "Totals, over/under and BTTS."],
   models: ["Model Performance", "Chronological out-of-sample backtest."],
@@ -178,13 +194,8 @@ async function loadDashboard() {
   const league = $("dashLeague").value;
   const teams = await fillTeams(league, $("dashTeam"), $("dashTeam").value);
   const data = await api("/api/league?league=" + encodeURIComponent(league));
-  const cols = [
-    { key: "team", label: "#" }, { key: "P", label: "P", num: 1 }, { key: "W", label: "W", num: 1 },
-    { key: "D", label: "D", num: 1 }, { key: "L", label: "L", num: 1 }, { key: "GF", label: "GF", num: 1 },
-    { key: "GA", label: "GA", num: 1 }, { key: "GD", label: "GD", num: 1 }, { key: "Pts", label: "Pts", num: 1 },
-  ];
   const rows = data.table.map((r, i) => ({ ...r, team: `${i + 1}. ${r.team}` }));
-  $("dashTableWrap").innerHTML = rows.length ? tableHTML(rows.slice(0, 12), cols)
+  $("dashTableWrap").innerHTML = rows.length ? tableHTML(rows, STANDINGS_COLS)
     : '<div class="muted">No matches for this league yet.</div>';
   if ($("dashTeam").value) {
     const team = await api("/api/team", { method: "POST", headers: { "Content-Type": "application/json" },
@@ -208,13 +219,18 @@ async function loadLeagueView() {
   ];
   $("leagueCards").innerHTML = cards.map(([k, v]) =>
     `<div class="card stat" style="margin:0"><div class="stat-label">${k}</div><div class="stat-value">${v}</div></div>`).join("");
-  const cols = [
-    { key: "team", label: "#" }, { key: "P", label: "P", num: 1 }, { key: "W", label: "W", num: 1 },
-    { key: "D", label: "D", num: 1 }, { key: "L", label: "L", num: 1 }, { key: "GF", label: "GF", num: 1 },
-    { key: "GA", label: "GA", num: 1 }, { key: "GD", label: "GD", num: 1 }, { key: "Pts", label: "Pts", num: 1 },
-  ];
   const rows = data.table.map((r, i) => ({ ...r, team: `${i + 1}. ${r.team}` }));
-  $("leagueTableWrap").innerHTML = rows.length ? tableHTML(rows, cols) : '<div class="muted">No data.</div>';
+  $("leagueTableWrap").innerHTML = rows.length ? tableHTML(rows, STANDINGS_COLS) : '<div class="muted">No data.</div>';
+  $("leagueSeasonNote").textContent = data.season
+    ? `Standings: ${data.season} (${data.season_matches ?? rows.length} matches) · summary cards cover all imported seasons.` : "";
+  const byGF = [...data.table].sort((a, b) => b.GF - a.GF).slice(0, 5);
+  const byGA = [...data.table].sort((a, b) => a.GA - b.GA).slice(0, 5);
+  const mini = (title, list, key) =>
+    `<div><h3 style="margin-top:18px">${title}</h3>` +
+    `<table><tbody>` + list.map(r => `<tr><td>${r.team}</td><td class="num"><b>${r[key]}</b></td></tr>`).join("") +
+    `</tbody></table></div>`;
+  $("leagueExtremes").innerHTML = data.table.length
+    ? `<div class="grid-2">${mini("⚽ Best attack (goals for)", byGF, "GF")}${mini("🧱 Best defence (fewest conceded)", byGA, "GA")}</div>` : "";
 }
 
 function renderPredictInto(payload, els) {
@@ -296,6 +312,13 @@ async function loadTeam() {
     $("teamSplits").innerHTML =
       `🏠 Home: P${h.played ?? 0} · ${h.w ?? 0}W ${h.d ?? 0}D ${h.l ?? 0}L · GF ${(h.gf_avg ?? 0).toFixed(2)} · GA ${(h.ga_avg ?? 0).toFixed(2)}<br>` +
       `✈️ Away: P${a.played ?? 0} · ${a.w ?? 0}W ${a.d ?? 0}D ${a.l ?? 0}L · GF ${(a.gf_avg ?? 0).toFixed(2)} · GA ${(a.ga_avg ?? 0).toFixed(2)}`;
+    $("teamResults").innerHTML = (t.recent_results && t.recent_results.length)
+      ? tableHTML(t.recent_results, [
+          { key: "date", label: "Date" }, { key: "opponent", label: "Opponent" },
+          { key: "venue", label: "Venue" }, { key: "score", label: "Score", num: true },
+          { key: "result", label: "Result", fmt: (v) => `<span class="fp fp-sm fp-${v}">${v}</span>` },
+        ])
+      : '<div class="muted">No recent matches.</div>';
     $("teamResult").classList.remove("hidden");
     requestAnimationFrame(() => drawLineChart($("teamChart"), t.series.dates, t.series.goals_for, t.series.goals_against));
   } catch (err) {
@@ -324,6 +347,55 @@ async function loadModels() {
   } finally { clearLoading(btn); }
 }
 
+/* ---------------- matches explorer ---------------- */
+let MATCHES_CACHE = [];
+function renderMatches(search) {
+  const q = (search || "").trim().toLowerCase();
+  const list = MATCHES_CACHE.filter(m => !q || m.home.toLowerCase().includes(q) || m.away.toLowerCase().includes(q));
+  if (!list.length) { $("matchesWrap").innerHTML = '<div class="muted">No matches.</div>'; return; }
+  $("matchesWrap").innerHTML =
+    `<table><thead><tr><th>Date</th><th>Home</th><th>Away</th><th class="num">Score</th><th class="num">HT</th><th>League</th></tr></thead><tbody>` +
+    list.map(m => `<tr class="match-row" data-idx="${MATCHES_CACHE.indexOf(m)}"><td>${m.date}</td><td>${m.home}</td><td>${m.away}</td>` +
+      `<td class="num"><b>${m.score}</b></td><td class="num">${m.ht_score || "—"}</td><td>${m.league}</td></tr>`).join("") +
+    `</tbody></table>`;
+}
+async function loadMatches() {
+  const league = $("matchesLeague").value;
+  const team = $("matchesTeam").value || null;
+  const btn = $("matchesBtn"); setLoading(btn, "Loading…");
+  try {
+    const data = await api("/api/matches?league=" + encodeURIComponent(league) +
+      (team ? "&team=" + encodeURIComponent(team) : "") + "&limit=150");
+    MATCHES_CACHE = data.matches || [];
+    $("matchesCount").textContent = `${data.total.toLocaleString()} matches — showing ${MATCHES_CACHE.length} newest`;
+    renderMatches($("matchesSearch").value);
+  } catch (err) { setError($("matchesWrap"), err); }
+  finally { clearLoading(btn); }
+}
+function ctxHTML(title, ctx, venueLabel) {
+  const f5 = (ctx.form5 || {}), s = ctx.venue_split || {};
+  const pills = [...(f5.form || "")].map(ch =>
+    `<span class="fp fp-${ch === "W" || ch === "D" || ch === "L" ? ch : "D"}">${ch}</span>`).join("");
+  return `<div class="card" style="margin:0"><h3>${title}</h3>
+    <div class="muted">Last 5 (${f5.points ?? 0} pts) · GF ${f5.goals_for ?? "—"} · GA ${f5.goals_against ?? "—"}</div>
+    <div class="form-pills">${pills || "—"}</div>
+    <div class="muted">${venueLabel}: P${s.played ?? 0} · ${s.w ?? 0}W ${s.d ?? 0}D ${s.l ?? 0}L · GF ${(s.gf_avg ?? 0).toFixed(2)} · GA ${(s.ga_avg ?? 0).toFixed(2)} · ${(s.pts_per_game ?? 0).toFixed(2)} pts/game</div></div>`;
+}
+async function openMatchDetail(m) {
+  const q = new URLSearchParams({ league: m.league, date: m.date, home: m.home, away: m.away });
+  const d = await api("/api/match-detail?" + q.toString());
+  const h2h = d.head_to_head || {};
+  const htTxt = d.home_ht_goals != null ? ` · Half-time ${d.home_ht_goals}–${d.away_ht_goals}` : "";
+  $("matchDetail").innerHTML =
+    `<div class="detail-score">${m.home} ${d.home_goals}–${d.away_goals} ${m.away}</div>` +
+    `<div class="detail-sub">${d.league} · ${d.date}${htTxt}</div>` +
+    `<div class="grid-2">${ctxHTML("🏠 " + m.home, d.home_ctx, "At home")}${ctxHTML("✈️ " + m.away, d.away_ctx, "Away")}</div>` +
+    `<div class="muted" style="margin-top:14px">Head-to-head (all meetings in this league): ` +
+    `${h2h.played ?? 0} played · ${h2h.home_team_wins ?? 0} home wins · ${h2h.draws ?? 0} draws · ${h2h.away_team_wins ?? 0} away wins · avg goals ${h2h.avg_goals != null ? h2h.avg_goals.toFixed(2) : "—"}</div>`;
+  $("matchDetailCard").classList.remove("hidden");
+  $("matchDetailCard").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
 /* ---------------- init ---------------- */
 async function init() {
   try {
@@ -347,6 +419,7 @@ async function init() {
   wireCascade($("predLeague"), [[$("predHome"), false], [$("predAway"), false]]);
   wireCascade($("teamLeague"), [[$("teamSelect"), false]]);
   wireCascade($("leagueViewSelect"), [], () => loadLeagueView().catch(console.error));
+  wireCascade($("matchesLeague"), [[$("matchesTeam"), false]], () => loadMatches().catch(console.error));
   wireCascade($("scoreLeague"), [[$("scoreHome"), false], [$("scoreAway"), false]]);
   wireCascade($("goalsLeague"), [[$("goalsHome"), false], [$("goalsAway"), false]]);
   wireCascade($("modelLeague"), []);
@@ -421,6 +494,16 @@ async function init() {
       animateBars($("goalsBtts"));
       $("goalsResult").classList.remove("hidden");
     }).catch(() => {}));
+
+  // matches explorer
+  $("matchesBtn").addEventListener("click", loadMatches);
+  $("matchesSearch").addEventListener("input", (e) => renderMatches(e.target.value));
+  $("matchesWrap").addEventListener("click", (e) => {
+    const tr = e.target.closest(".match-row");
+    if (!tr) return;
+    const m = MATCHES_CACHE[+tr.dataset.idx];
+    if (m) openMatchDetail(m).catch(err => setError($("matchDetail"), err));
+  });
 
   // models
   $("modelBtn").addEventListener("click", loadModels);

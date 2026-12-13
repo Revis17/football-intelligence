@@ -126,6 +126,11 @@ td.num, th.num{text-align:right}
   font-weight:800; font-size:13px; color:#fff}
 .fp-W{background:linear-gradient(145deg,#10B981,#059669)} .fp-D{background:linear-gradient(145deg,#64748B,#475569)}
 .fp-L{background:linear-gradient(145deg,#F43F5E,#E11D48)}
+.fp-sm{width:22px; height:22px; border-radius:7px; font-size:10px; display:inline-flex; margin-right:3px}
+.match-row{cursor:pointer}
+.match-row:hover{background:rgba(124,108,255,.10)}
+.detail-score{font-size:34px; font-weight:800; text-align:center; margin:4px 0 2px; color:#fff}
+.detail-sub{text-align:center; color:var(--muted); font-size:13px; margin-bottom:14px}
 .legend{display:flex; align-items:center; gap:7px; color:var(--muted); font-size:12px; margin-top:8px}
 .lg{width:18px; height:4px; border-radius:99px; display:inline-block; margin-left:10px}
 .lg-cyan{background:var(--cyan)} .lg-rose{background:var(--rose)}

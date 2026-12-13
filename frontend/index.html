@@ -25,6 +25,7 @@
       <button data-view="predictor" class="nav-item"><span class="nav-ic">◎</span>Match Predictor</button>
       <button data-view="team" class="nav-item"><span class="nav-ic">♟</span>Team Analysis</button>
       <button data-view="league" class="nav-item"><span class="nav-ic">🏆</span>League Analysis</button>
+      <button data-view="matches" class="nav-item"><span class="nav-ic">▤</span>Matches &amp; Results</button>
       <button data-view="scores" class="nav-item"><span class="nav-ic">▦</span>Correct Score</button>
       <button data-view="goals" class="nav-item"><span class="nav-ic">⚽</span>Goals Probability</button>
       <button data-view="models" class="nav-item"><span class="nav-ic">📈</span>Model Performance</button>
@@ -124,6 +125,7 @@
           <div class="card"><h3>Goals scored / conceded (last 24)</h3><canvas id="teamChart" height="220"></canvas>
             <div class="legend"><span class="lg lg-cyan"></span>Scored<span class="lg lg-rose"></span>Conceded</div></div>
         </div>
+        <div class="card"><h3>Recent results (last 15)</h3><div id="teamResults" class="table-wrap"></div></div>
       </div>
     </section>
 
@@ -134,6 +136,29 @@
           <select class="select league-select" id="leagueViewSelect"></select></div>
         <div class="cards" id="leagueCards"></div>
         <div id="leagueTableWrap" class="table-wrap">Loading…</div>
+        <div class="muted" id="leagueSeasonNote"></div>
+        <div id="leagueExtremes"></div>
+      </div>
+    </section>
+
+    <!-- MATCHES -->
+    <section class="view" id="view-matches">
+      <div class="card">
+        <div class="card-head"><h3>All matches &amp; results</h3><span class="hint">Click any match for full details</span></div>
+        <div class="controls">
+          <label>League<select class="select league-select" id="matchesLeague"></select></label>
+          <label>Team<select class="select team-select" id="matchesTeam"></select></label>
+          <label>Search<input type="search" class="select" id="matchesSearch" placeholder="team name…" /></label>
+          <button class="btn-primary" id="matchesBtn">Load</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>Results</h3><span class="hint" id="matchesCount"></span></div>
+        <div id="matchesWrap" class="table-wrap">Loading…</div>
+      </div>
+      <div class="card hidden" id="matchDetailCard">
+        <h3>Match detail</h3>
+        <div id="matchDetail"></div>
       </div>
     </section>
 

@@ -118,16 +118,49 @@ def build_team(df, league: str, team: str) -> dict:
         dates.append(str(pd.Timestamp(r["date"]).date()))
     summary["series"] = {"dates": dates, "goals_for": gf, "goals_against": ga}
     summary["league"] = league
+    recent = []
+    for _, r in series.tail(15).iterrows():
+        is_home = str(r["home_team"]) == team
+        gf_r = int(r["home_goals"] if is_home else r["away_goals"])
+        ga_r = int(r["away_goals"] if is_home else r["home_goals"])
+        recent.append({
+            "date": str(pd.Timestamp(r["date"]).date()),
+            "opponent": str(r["away_team"] if is_home else r["home_team"]),
+            "venue": "H" if is_home else "A",
+            "score": f"{gf_r}–{ga_r}",
+            "result": "W" if gf_r > ga_r else ("D" if gf_r == ga_r else "L"),
+        })
+    summary["recent_results"] = list(reversed(recent))
     return summary
 
 
 def build_league(df, league: str) -> dict:
+    from analysis.form_analysis import recent_form
     from analysis.league_analysis import league_summary, league_table
     sub = league_subset(df, league)
+    # Standings = latest season in the data (Aug-start seasons; fallback:
+    # last 365 days for calendar-year leagues). Summary covers all seasons.
+    season_sub, season_label = sub, "all imported seasons"
+    if len(sub) >= 20:
+        maxd = pd.Timestamp(sub["date"].max())
+        start_year = maxd.year if maxd.month >= 8 else maxd.year - 1
+        cand = sub[sub["date"] >= pd.Timestamp(start_year, 8, 1)]
+        if len(cand) >= 20:
+            if len(cand) < 50:
+                cand = sub[sub["date"] >= maxd - pd.Timedelta(days=365)]
+                season_label = "last 12 months of imported data"
+            else:
+                season_label = f"latest season (from {start_year}-08-01)"
+            season_sub = cand
+    table = league_table(season_sub).to_dict(orient="records")
+    for row in table:  # last-5 form per team, for standings display
+        row["form5"] = recent_form(sub, str(row["team"]), 5).get("form", "")
     return {
         "league": league,
+        "season": season_label,
+        "season_matches": int(len(season_sub)),
         "summary": league_summary(sub),
-        "table": league_table(sub).to_dict(orient="records"),
+        "table": table,
         "recent": sub.sort_values("date").tail(15)[["date", "home_team", "away_team", "home_goals", "away_goals"]]
         .assign(date=lambda d: d["date"].astype(str)).to_dict(orient="records") if len(sub) else [],
     }
@@ -165,6 +198,55 @@ def build_backtest(df, league: str, step: int = 5) -> dict:
         "rps": metrics.ranked_probability_score(ys, probs),
         "confusion_matrix": metrics.confusion_matrix(ys, probs).tolist(),
         "note": f"Chronological expanding-window Dixon-Coles, every {step}th match sampled.",
+    }
+
+
+def build_matches(df, league: str = "All", team: str | None = None,
+                  limit: int = 100, offset: int = 0) -> dict:
+    sub = league_subset(df, league)
+    if team:
+        sub = sub[(sub["home_team"].astype(str) == team) | (sub["away_team"].astype(str) == team)]
+    total = int(len(sub))
+    page = sub.sort_values("date", ascending=False).iloc[offset:offset + limit]
+    records = []
+    for _, r in page.iterrows():
+        ht = ""
+        if "home_ht_goals" in r and pd.notna(r.get("home_ht_goals")) and pd.notna(r.get("away_ht_goals")):
+            ht = f"{int(r['home_ht_goals'])}–{int(r['away_ht_goals'])}"
+        records.append({
+            "date": str(pd.Timestamp(r["date"]).date()),
+            "league": str(r["league"]) if "league" in r else league,
+            "home": str(r["home_team"]), "away": str(r["away_team"]),
+            "score": f"{int(r['home_goals'])}–{int(r['away_goals'])}",
+            "ht_score": ht,
+        })
+    return {"total": total, "offset": offset, "limit": limit, "matches": records}
+
+
+def build_match_detail(df, league: str, date: str, home: str, away: str) -> dict:
+    from analysis.form_analysis import head_to_head, recent_form, venue_split
+    sub = league_subset(df, league)
+    target_date = pd.Timestamp(date)
+    mask = ((sub["date"].dt.date == target_date.date())
+            & (sub["home_team"].astype(str) == home) & (sub["away_team"].astype(str) == away))
+    hits = sub[mask]
+    if not len(hits):
+        raise ValueError(f"Match not found: {date} {home} vs {away} ({league})")
+    r = hits.iloc[0]
+    def ctx(team, venue):
+        s = venue_split(sub, team, venue)
+        return {
+            "team": team, "form5": recent_form(sub, team, 5), "form10": recent_form(sub, team, 10),
+            "venue_split": s,
+        }
+    return {
+        "date": str(target_date.date()), "league": str(r["league"]) if "league" in r else league,
+        "home": home, "away": away,
+        "home_goals": int(r["home_goals"]), "away_goals": int(r["away_goals"]),
+        "home_ht_goals": int(r["home_ht_goals"]) if "home_ht_goals" in r and pd.notna(r.get("home_ht_goals")) else None,
+        "away_ht_goals": int(r["away_ht_goals"]) if "away_ht_goals" in r and pd.notna(r.get("away_ht_goals")) else None,
+        "home_ctx": ctx(home, "home"), "away_ctx": ctx(away, "away"),
+        "head_to_head": head_to_head(sub, home, away),
     }
 
 
@@ -220,6 +302,20 @@ def team(req: TeamRequest):
 @app.get("/api/league")
 def league(league: str = "All"):
     return build_league(load_df(), league)
+
+
+@app.get("/api/matches")
+def matches(league: str = "All", team: str | None = None, limit: int = 100, offset: int = 0):
+    return build_matches(load_df(), league, team or None,
+                         limit=max(1, min(limit, 500)), offset=max(0, offset))
+
+
+@app.get("/api/match-detail")
+def match_detail(league: str, date: str, home: str, away: str):
+    try:
+        return build_match_detail(load_df(), league, date, home, away)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
 
 
 @app.get("/api/backtest")

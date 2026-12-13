@@ -36,6 +36,31 @@ def test_build_predict_unknown_team_raises(larger_df):
         api_server.build_predict(larger_df, "Synthetic Test League", "Nope FC", "Also Nope")
 
 
+def test_build_matches_and_detail(larger_df):
+    res = api_server.build_matches(larger_df, "Synthetic Test League", limit=10)
+    assert res["total"] == len(larger_df)
+    assert len(res["matches"]) == 10
+    first = res["matches"][0]
+    assert set(first) >= {"date", "home", "away", "score", "ht_score"}
+    team0 = sorted(set(larger_df["home_team"]))[0]
+    res_team = api_server.build_matches(larger_df, "Synthetic Test League", team=team0, limit=100)
+    assert all(m["home"] == team0 or m["away"] == team0 for m in res_team["matches"])
+    detail = api_server.build_match_detail(larger_df, "Synthetic Test League",
+                                           first["date"], first["home"], first["away"])
+    assert detail["home_ctx"]["form5"]["n"] >= 1
+    assert "played" in detail["head_to_head"]
+
+
+def test_league_table_has_form_and_team_has_recent_results(larger_df):
+    league = api_server.build_league(larger_df, "Synthetic Test League")
+    assert league["table"] and all("form5" in r for r in league["table"])
+    assert league["season"] and league["season_matches"] >= 20
+    team0 = league["table"][0]["team"]
+    team = api_server.build_team(larger_df, "Synthetic Test League", team0)
+    assert team["recent_results"]
+    assert set(team["recent_results"][0]) >= {"date", "opponent", "venue", "score", "result"}
+
+
 def test_http_health_meta_and_frontend():
     from fastapi.testclient import TestClient
     client = TestClient(api_server.app, raise_server_exceptions=False)

@@ -158,6 +158,21 @@ def test_clean_matches_nulls_impossible_half_time_scores():
     assert out.loc[out["home_team"] == "C", "home_ht_goals"].iloc[0] == 1  # valid HT kept
 
 
+def test_parse_fixtures_scoreless_only():
+    m = _load_importer()
+    text = """= Test League 2026/27
+# Matches    2
+
+Sat Aug 15 2026
+    15:00  A FC  v B FC
+           C FC  v D FC  2-1 (1-0)
+"""
+    fx = m.parse_fixtures(text, "Test League", season_start_year=2026)
+    assert len(fx) == 1  # only the scoreless fixture
+    assert fx.iloc[0]["home_team"] == "A FC"
+    assert str(fx.iloc[0]["date"].date()) == "2026-08-15"
+
+
 def test_div_to_league_covers_top5():
     for code in ["E0", "SP1", "D1", "I1", "F1"]:
         assert code in DIV_TO_LEAGUE

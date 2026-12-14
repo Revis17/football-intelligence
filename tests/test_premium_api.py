@@ -92,6 +92,15 @@ def test_team_advanced_analysis_fields(larger_df):
     assert 0.0 <= dfn["overall"]["clean_sheet_pct"] <= 1.0
 
 
+def test_build_league_season_param_and_insights(larger_df):
+    league = api_server.build_league(larger_df, "Synthetic Test League", season="2024-25")
+    assert "2024-25" in league["season"]
+    assert league["season_matches"] > 0
+    insights = api_server.build_insights(larger_df)
+    assert set(insights) == {"hottest_form", "best_attack", "best_defence"}
+    assert insights["hottest_form"] and insights["best_attack"] and insights["best_defence"]
+
+
 def test_http_health_meta_and_frontend():
     from fastapi.testclient import TestClient
     client = TestClient(api_server.app, raise_server_exceptions=False)

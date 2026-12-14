@@ -83,6 +83,15 @@ CREATE TABLE IF NOT EXISTS matches (
     data_source TEXT NOT NULL DEFAULT 'manual',
     UNIQUE(date, home_team, away_team, league)
 );
+CREATE TABLE IF NOT EXISTS fixtures (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    date TEXT NOT NULL,
+    league TEXT NOT NULL DEFAULT 'Unknown',
+    home_team TEXT NOT NULL,
+    away_team TEXT NOT NULL,
+    data_source TEXT NOT NULL DEFAULT 'openfootball',
+    UNIQUE(date, home_team, away_team, league)
+);
 CREATE TABLE IF NOT EXISTS team_stats (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     team_id INTEGER REFERENCES teams(id),

@@ -281,7 +281,18 @@ async function loadDashboard() {
 
 async function loadLeagueView() {
   const league = $("leagueViewSelect").value;
-  const data = await api("/api/league?league=" + encodeURIComponent(league));
+  let seasonParam = $("leagueSeason") ? $("leagueSeason").value : "";
+  try {
+    const sd = await api("/api/seasons?league=" + encodeURIComponent(league));
+    const seasons = sd.seasons || [];
+    const cur = $("leagueSeason").value;
+    $("leagueSeason").innerHTML = '<option value="">Latest season</option>' +
+      seasons.map(s => `<option value="${s}">${s}</option>`).join("");
+    $("leagueSeason").value = seasons.includes(cur) ? cur : "";
+    seasonParam = $("leagueSeason").value;
+  } catch (e) { /* season picker optional */ }
+  const data = await api("/api/league?league=" + encodeURIComponent(league) +
+    (seasonParam ? "&season=" + encodeURIComponent(seasonParam) : ""));
   const s = data.summary || {};
   const cards = [
     ["Matches", s.matches ?? "—"], ["Avg home goals", s.avg_home_goals?.toFixed(2) ?? "—"],
@@ -309,6 +320,8 @@ async function loadLeagueView() {
 }
 
 function renderPredictInto(payload, els) {
+  window._lastPred = payload;
+  if (els.dl) els.dl.classList.remove("hidden");
   const p = payload.probs;
   els.title.textContent = `${payload.home} vs ${payload.away}`;
   const segs = renderDonut(els.donut, p);
@@ -420,21 +433,61 @@ async function loadTeam() {
   } finally { clearLoading(btn); }
 }
 
+async function loadInsights() {
+  try {
+    const d = await api("/api/insights");
+    const col = (title, rows) => `<div><h3 style="margin-top:6px">${title}</h3>` +
+      (rows && rows.length
+        ? rows.map(r => `<div class="score-row">${avatar(r.team, "", r.crest_url)}<span>${r.team} <span class="muted">· ${r.league}</span></span><b>${r.detail}</b></div>`).join("")
+        : '<div class="muted">No data</div>') + `</div>`;
+    $("dashInsights").innerHTML =
+      `<div class="grid-2">${col("🔥 Hottest form (last 5)", d.hottest_form)}${col("⚽ Best attack (last 10)", d.best_attack)}</div>` +
+      `<div style="margin-top:6px">${col("🧱 Best defence (last 10)", d.best_defence)}</div>`;
+  } catch (e) {
+    $("dashInsights").innerHTML = '<div class="muted">Insights unavailable.</div>';
+  }
+}
+
+function downloadPredictionCsv() {
+  const p = window._lastPred;
+  if (!p) return;
+  const rows = [["market", "probability"]];
+  rows.push(["home_win", p.probs.home], ["draw", p.probs.draw], ["away_win", p.probs.away]);
+  Object.entries(p.over || {}).forEach(([k, v]) => rows.push([`over_${k}`, v]));
+  Object.entries(p.under || {}).forEach(([k, v]) => rows.push([`under_${k}`, v]));
+  rows.push(["btts_yes", p.btts_yes], ["btts_no", p.btts_no]);
+  rows.push(["lambda_home", p.lambda_home], ["lambda_away", p.lambda_away]);
+  (p.top_scores || []).forEach(([h, a, pr]) => rows.push([`score_${h}-${a}`, pr]));
+  if (p.montecarlo_quick) {
+    rows.push(["mc_home", p.montecarlo_quick.probs.home],
+              ["mc_draw", p.montecarlo_quick.probs.draw], ["mc_away", p.montecarlo_quick.probs.away]);
+  }
+  const csv = rows.map(r => r.join(",")).join("\n");
+  const blob = new Blob([`# ${p.home} vs ${p.away} (${p.league})\n` + csv], { type: "text/csv" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `prediction-${p.home.replace(/\W+/g, "-")}-vs-${p.away.replace(/\W+/g, "-")}.csv`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  toast("Prediction CSV downloaded");
+}
+
 /* ---------------- matches explorer ---------------- */
 function renderMatches(search) {
   const q = (search || "").trim().toLowerCase();
   const list = MATCHES_CACHE.filter(m => !q || m.home.toLowerCase().includes(q) || m.away.toLowerCase().includes(q));
   if (!list.length) { $("matchesWrap").innerHTML = '<div class="muted">No matches.</div>'; return; }
+  const fmtScore = (m) => { const [h, a] = String(m.score).split("–"); return [h, a]; };
   $("matchesWrap").innerHTML = list.map(m => {
-    const [hg, ag] = m.score.split("–").map(Number);
+    const [hg, ag] = fmtScore(m).map(Number);
     const d = new Date(m.date + "T00:00:00");
     const day = d.toLocaleDateString(undefined, { day: "2-digit" });
     const mon = d.toLocaleDateString(undefined, { month: "short", year: "numeric" });
     return `<div class="match-card" data-idx="${MATCHES_CACHE.indexOf(m)}">
       <div class="match-date">${day}<br/>${mon}</div>
       <div class="match-teams">
-        <div class="match-team ${hg < ag ? "loser" : ""}">${avatar(m.home, "", m.home_crest)}<span>${m.home}</span><span class="score">${hg}</span></div>
-        <div class="match-team ${ag < hg ? "loser" : ""}">${avatar(m.away, "", m.away_crest)}<span>${m.away}</span><span class="score">${ag}</span></div>
+        <div class="match-team ${hg < ag ? "loser" : ""}">${avatar(m.home, "", m.home_crest)}<span>${m.home}</span><span class="score">${isNaN(hg) ? "–" : hg}</span></div>
+        <div class="match-team ${ag < hg ? "loser" : ""}">${avatar(m.away, "", m.away_crest)}<span>${m.away}</span><span class="score">${isNaN(ag) ? "–" : ag}</span></div>
       </div>
       <div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end">
         <span class="match-league">${m.comp_logo ? `<img class="comp-logo" style="height:15px;vertical-align:-2px;margin-right:6px" src="${m.comp_logo}" alt="" loading="lazy" onerror="this.remove()"/>` : ""}${m.league}${m.ht_score ? " · HT " + m.ht_score : ""}</span>
@@ -716,11 +769,14 @@ async function init() {
         wrap: $("predResult"), title: $("predTitle"), donut: $("donutWrap"), legend: $("probLegend"),
         reliability: $("predReliability"), chips: $("predChips"),
         factors: $("predFactors"), markets: $("predMarkets"), topScores: $("predTopScores"),
-        odds: $("predOdds"), h2h: $("predH2H"), mc: $("predMC"),
+        odds: $("predOdds"), h2h: $("predH2H"), mc: $("predMC"), dl: $("predDl"),
       }), odds ? { odds } : {}).catch(() => {});
   });
 
   $("teamBtn").addEventListener("click", loadTeam);
+  $("predDl").addEventListener("click", downloadPredictionCsv);
+  $("leagueSeason").addEventListener("change", () => loadLeagueView().catch(console.error));
+  loadInsights().catch(console.error);
 
   $("scoreBtn").addEventListener("click", () =>
     runPredict($("scoreLeague"), $("scoreHome"), $("scoreAway"), $("scoreBtn"), (p) => {
@@ -764,6 +820,15 @@ async function init() {
     if (!m) return;
     if (e.target.closest(".predict-mini")) {
       goPredict(m.league, m.home, m.away).catch(err => toast(err.message || "Predict failed", "err"));
+      return;
+    }
+    if (m.status === "upcoming") {
+      $("matchDetail").innerHTML =
+        `<div class="detail-score">${m.home} vs ${m.away}</div>` +
+        `<div class="detail-sub">${m.league} · ${m.date} · upcoming fixture (no score yet)</div>` +
+        `<div class="muted" style="text-align:center">Use the Predict button on the card to run the model on this fixture.</div>`;
+      $("matchDetailCard").classList.remove("hidden");
+      $("matchDetailCard").scrollIntoView({ behavior: "smooth" });
       return;
     }
     openMatchDetail(m).catch(err => setError($("matchDetail"), err));

@@ -28,7 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from data_collection.european_leagues import COMPETITIONS  # noqa: E402
 from data_collection.preprocessing import clean_matches  # noqa: E402
-from database.db import insert_matches, load_matches  # noqa: E402
+from database.db import insert_fixtures, insert_matches, load_matches  # noqa: E402
 
 RAW_BASE = "https://raw.githubusercontent.com/openfootball/{repo}/master/{path}"
 STD_SEASONS = ["2023-24", "2024-25", "2025-26", "2026-27"]
@@ -79,6 +79,9 @@ MATCH_RE = re.compile(
 # Format B (e.g. 2023-24 & 2025-26 files):  20:00  Home   0-3 (0-2)  Away
 MATCH_RE_B = re.compile(
     r"^\s+(?:\d{1,2}:\d{2}\s+)?(.+?)\s{2,}(\d+)-(\d+)(?:\s*\((\d+)-(\d+)\))?\s+(.+?)\s*$")
+# Scoreless fixture line (format A):  12:30  Home FC   v Away FC
+FIXTURE_RE = re.compile(
+    r"^\s+(?:\d{1,2}:\d{2}\s+)?(.+?)\s+v\s+(.+?)\s*$")
 HEADER_MATCHES_RE = re.compile(r"#\s*Matches\s+(\d+)")
 COUNTRY_SUFFIX_RE = re.compile(r"\s*\([A-Z]{2,4}\)\s*$")
 
@@ -162,6 +165,60 @@ def parse_openfootball(text: str, league_name: str,
     return df, header_count
 
 
+def parse_fixtures(text: str, league_name: str,
+                   season_start_year: int | None = None) -> pd.DataFrame:
+    """Parse SCORLESS fixture lines (upcoming matches) from football.txt.
+
+    Only format-A lines (`Home v Away` with no score) are collected;
+    played lines (both formats) and scorer-detail lines are skipped.
+    Same closest-date year resolution as parse_openfootball.
+    """
+    rows = []
+    current_date: pd.Timestamp | None = None
+    for line in text.splitlines():
+        dm = DATE_RE.match(line)
+        if dm:
+            month = MONTHS[dm.group(1)]
+            day = int(dm.group(2))
+            if dm.group(3):
+                year = int(dm.group(3))
+            elif current_date is not None:
+                candidates = {current_date.year, current_date.year + 1}
+                if season_start_year is not None:
+                    candidates.add(season_start_year)
+                    candidates.add(season_start_year + 1)
+                best = None
+                for y in candidates:
+                    try:
+                        cand = pd.Timestamp(year=y, month=month, day=day)
+                    except ValueError:
+                        continue
+                    dist = abs((cand - current_date).days)
+                    if best is None or dist < best[0]:
+                        best = (dist, y)
+                if best is None:
+                    continue
+                year = best[1]
+            elif season_start_year is not None:
+                year = season_start_year
+            else:
+                continue
+            current_date = pd.Timestamp(year=year, month=month, day=day)
+            continue
+        if current_date is None or line.lstrip().startswith("("):
+            continue
+        if MATCH_RE.match(line) or MATCH_RE_B.match(line):
+            continue  # played match with a score — not a fixture
+        fm = FIXTURE_RE.match(line)
+        if fm and not re.search(r"\d+-\d+", line):
+            rows.append({
+                "date": current_date, "league": league_name,
+                "home_team": _clean_team(fm.group(1)), "away_team": _clean_team(fm.group(2)),
+                "data_source": "openfootball",
+            })
+    return pd.DataFrame(rows, columns=["date", "league", "home_team", "away_team", "data_source"])
+
+
 def download(repo: str, path: str) -> str | None:
     url = RAW_BASE.format(repo=repo, path=path)
     try:
@@ -189,11 +246,13 @@ def main() -> int:
         return 2
 
     session_total_inserted = 0
+    session_fixtures = 0
     for key in keys:
         repo, template, default_seasons = REPO_MAP[key]
         league_name = COMPETITIONS[key]["name"]
         seasons = args.seasons or default_seasons
         frames = []
+        fixture_frames = []
         for season in seasons:
             path = template.format(s=season)
             text = download(repo, path)
@@ -210,12 +269,20 @@ def main() -> int:
                 note = f" [header says {header} matches; parsed {len(df)} — check qualifiers/playoff lines]"
             print(f"{league_name} {season}: parsed {len(df)} matches{note}")
             frames.append(df)
+            fx = parse_fixtures(text, league_name, season_start_year=start_year)
+            if len(fx):
+                print(f"  fixtures (scoreless): {len(fx)}")
+                fixture_frames.append(fx)
         if frames:
             combined = clean_matches(pd.concat(frames, ignore_index=True))
             stats = insert_matches(combined)
             session_total_inserted += stats["inserted"]
             print(f"  -> inserted {stats['inserted']} new, {stats['duplicates']} duplicates")
-    print(f"\nTotal newly inserted: {session_total_inserted}")
+        if fixture_frames:
+            fx_stats = insert_fixtures(pd.concat(fixture_frames, ignore_index=True))
+            session_fixtures += fx_stats["inserted"]
+            print(f"  -> fixtures inserted {fx_stats['inserted']} new, {fx_stats['duplicates']} duplicates")
+    print(f"\nTotal newly inserted: {session_total_inserted} matches, {session_fixtures} fixtures")
     db = load_matches()
     if len(db):
         print("\nMatches per league in database:")

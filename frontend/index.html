@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Football Intelligence — Probability Engine</title>
 <meta name="description" content="Football match probabilities from statistical models. Estimates only — never guaranteed outcomes." />
+<link rel="manifest" href="manifest.webmanifest" />
+<meta name="theme-color" content="#070A12" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <link rel="icon" href="static/logo-192.png" />
 <link rel="apple-touch-icon" href="static/logo-180.png" />
 <link rel="stylesheet" href="style.css" />
@@ -68,6 +73,10 @@
         <div class="card stat"><div class="stat-label">Teams</div><div class="stat-value" id="statTeams">—</div><div class="stat-note">tracked clubs</div></div>
         <div class="card stat"><div class="stat-label">Engine</div><div class="stat-value" style="font-size:19px;padding-top:8px">Poisson × Elo × ML</div><div class="stat-note">ensemble probabilities</div></div>
       </div>
+      <div class="card">
+        <div class="card-head"><h3>🔥 Insights — in form right now</h3><span class="hint">across all leagues · last matches in data</span></div>
+        <div id="dashInsights"><div class="skel" style="height:120px"></div></div>
+      </div>
       <div class="grid-2">
         <div class="card">
           <div class="card-head"><img id="dashCompLogo" class="comp-logo hidden" alt="" /><h3>Standings</h3><span class="hint" id="dashSeasonNote"></span>
@@ -108,6 +117,7 @@
             <div id="predReliability"></div>
             <div id="predChips" class="chip-row"></div>
             <div id="predMC" class="muted" style="margin-top:10px"></div>
+            <button id="predDl" class="btn-primary hidden" style="margin-top:14px;padding:10px 20px;font-size:13px">⬇ Download prediction CSV</button>
           </div>
           <div class="card">
             <h3>Head-to-head form (last 5)</h3>
@@ -149,7 +159,8 @@
     <section class="view" id="view-league">
       <div class="card">
         <div class="card-head"><img id="leagueCompLogo" class="comp-logo hidden" alt="" /><h3>Standings</h3>
-          <select class="select league-select" id="leagueViewSelect" style="margin-left:auto"></select></div>
+          <select class="select" id="leagueSeason" style="margin-left:auto"></select>
+          <select class="select league-select" id="leagueViewSelect"></select></div>
         <div class="bento" id="leagueCards"></div>
         <div id="leagueStandings"><div class="skel" style="height:280px"></div></div>
         <div class="muted" id="leagueSeasonNote" style="margin-top:10px"></div>

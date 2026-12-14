@@ -145,6 +145,41 @@ def save_evaluation(model_name: str, metric: str, value: float, n_samples: int |
         conn.commit()
 
 
+def insert_fixtures(df: pd.DataFrame, db_path: str | Path | None = None) -> dict:
+    """Insert scoreless fixtures (upcoming matches) with dedup on the
+    unique fixture key. Columns: date, league, home_team, away_team[, data_source]."""
+    if df is None or len(df) == 0:
+        return {"inserted": 0, "duplicates": 0}
+    init_db(db_path)
+    inserted = duplicates = 0
+    with connect(db_path) as conn:
+        for _, r in df.iterrows():
+            date_str = pd.Timestamp(r["date"]).strftime("%Y-%m-%d")
+            cur = conn.execute(
+                "INSERT OR IGNORE INTO fixtures (date, league, home_team, away_team, data_source) VALUES (?,?,?,?,?)",
+                (date_str, str(r.get("league", "Unknown")), str(r["home_team"]),
+                 str(r["away_team"]), str(r.get("data_source", "openfootball"))))
+            if cur.rowcount:
+                inserted += 1
+            else:
+                duplicates += 1
+        conn.commit()
+    return {"inserted": inserted, "duplicates": duplicates}
+
+
+def load_fixtures(db_path: str | Path | None = None, league: str | None = None) -> pd.DataFrame:
+    init_db(db_path)
+    q, params = "SELECT * FROM fixtures", ()
+    if league and league != "All":
+        q += " WHERE league=?"; params = (league,)
+    q += " ORDER BY date, home_team"
+    with connect(db_path) as conn:
+        df = pd.read_sql_query(q, conn, params=params)
+    if len(df):
+        df["date"] = pd.to_datetime(df["date"])
+    return df
+
+
 def load_evaluations(db_path: str | Path | None = None) -> pd.DataFrame:
     init_db(db_path)
     with connect(db_path) as conn:

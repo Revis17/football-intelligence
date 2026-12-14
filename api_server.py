@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+import numpy as np  # noqa: E402
 from fastapi import FastAPI, HTTPException  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
@@ -67,8 +68,25 @@ def crest_map() -> dict:
         return {}
 
 
-def _season_window(sub, league: str):
-    """Latest-season subset + label (Aug-start leagues; Jan for calendar ones)."""
+CALENDAR_LEAGUES = {"Eliteserien", "Allsvenskan"}
+
+
+def _season_window(sub, league: str, season: str | None = None):
+    """Season subset + label. With `season` (e.g. '2025-26') the window is
+    Aug->Aug (Jan->Jan for calendar leagues); without it, latest season."""
+    if season:
+        try:
+            y = int(str(season)[:4])
+        except ValueError:
+            y = None
+        if y is not None and len(sub):
+            if league in CALENDAR_LEAGUES:
+                cand = sub[(sub["date"] >= pd.Timestamp(y, 1, 1)) & (sub["date"] < pd.Timestamp(y + 1, 1, 1))]
+            else:
+                cand = sub[(sub["date"] >= pd.Timestamp(y, 8, 1)) & (sub["date"] < pd.Timestamp(y + 1, 8, 1))]
+            if len(cand):
+                return cand, f"season {season}"
+            return sub.iloc[0:0], f"season {season} (no matches in data)"
     season_sub, season_label = sub, "all imported seasons"
     if len(sub) >= 20:
         maxd = pd.Timestamp(sub["date"].max())
@@ -235,12 +253,12 @@ def _comp_logo_map() -> dict:
         return {}
 
 
-def build_league(df, league: str) -> dict:
+def build_league(df, league: str, season: str | None = None) -> dict:
     from analysis.form_analysis import recent_form
     from analysis.league_analysis import league_summary, league_table
     sub = league_subset(df, league)
-    # Standings = latest season in the data; summary covers all seasons.
-    season_sub, season_label = _season_window(sub, league)
+    # Standings = requested/latest season in the data; summary covers all seasons.
+    season_sub, season_label = _season_window(sub, league, season)
     table = league_table(season_sub).to_dict(orient="records")
     crests = crest_map()
     for row in table:  # last-5 form + provider crest per team
@@ -396,8 +414,8 @@ def team(req: TeamRequest):
 
 
 @app.get("/api/league")
-def league(league: str = "All"):
-    return build_league(load_df(), league)
+def league(league: str = "All", season: str | None = None):
+    return build_league(load_df(), league, season=season)
 
 
 @app.get("/api/matches")
@@ -491,10 +509,32 @@ def build_all_teams(df, league: str | None = None, country: str | None = None, q
 
 
 def build_match_center(df, league: str = "All", status: str = "completed", limit: int = 30) -> dict:
-    if status in ("live", "upcoming"):
+    if status == "live":
         return {"status_filter": status, "total": 0, "matches": [],
-                "note": "No live/upcoming provider configured; local data contains completed historical matches only. "
-                        "Set FOOTBALL_DATA_API_KEY and sync to populate upcoming fixtures."}
+                "note": "No live provider configured; local data contains completed historical matches only. "
+                        "Set FOOTBALL_DATA_API_KEY and sync to populate live fixtures."}
+    if status == "upcoming":
+        from database.db import load_fixtures
+        fx = load_fixtures(league=league if league != "All" else None)
+        played = set()
+        if len(df):
+            played = {(str(pd.Timestamp(r["date"]).date()), str(r["home_team"]), str(r["away_team"]),
+                       str(r["league"]) if "league" in r else league) for _, r in df.iterrows()}
+        crests, comp_logos = crest_map(), _comp_logo_map()
+        records = []
+        for _, r in fx.iterrows():
+            key = (str(pd.Timestamp(r["date"]).date()), str(r["home_team"]), str(r["away_team"]), str(r["league"]))
+            if key in played:
+                continue
+            records.append({
+                "date": key[0], "league": key[3], "home": key[1], "away": key[2],
+                "home_crest": crests.get(key[1]), "away_crest": crests.get(key[2]),
+                "score": "vs", "ht_score": "", "status": "upcoming",
+                "comp_logo": comp_logos.get(key[3]),
+            })
+        return {"status_filter": status, "total": len(records), "matches": records[:limit],
+                "note": None if records else "No upcoming fixtures in local data yet — "
+                "run scripts/import_openfootball.py (2026-27 files include scoreless fixtures)."}
     res = build_matches(df, league, None, limit=limit)
     return {"status_filter": status, "total": res["total"], "matches": res["matches"]}
 
@@ -545,6 +585,60 @@ def build_sync_status(df) -> dict:
         "logos": {"with_crest": sum(1 for c in coverage if c["teams"] and c["has_logo"]),
                   "note": "Competition/team crests appear only when a provider (API key) supplies them; otherwise monogram avatars are shown."},
     }
+
+
+def build_seasons(df, league: str) -> dict:
+    sub = league_subset(df, league)
+    labels = set()
+    if len(sub):
+        for d in pd.to_datetime(sub["date"]):
+            if league in CALENDAR_LEAGUES:
+                labels.add(str(d.year))
+            else:
+                y = d.year if d.month >= 8 else d.year - 1
+                labels.add(f"{y}/{str(y + 1)[-2:]}")
+    return {"league": league, "seasons": sorted(labels, reverse=True)}
+
+
+def build_insights(df) -> dict:
+    """Current-form insights across all leagues (computed from imported results)."""
+    if df is None or len(df) == 0:
+        return {"hottest_form": [], "best_attack": [], "best_defence": []}
+    home = df.assign(team=df["home_team"].astype(str), gf=df["home_goals"].astype(int),
+                     ga=df["away_goals"].astype(int))[["date", "league", "team", "gf", "ga"]]
+    away = df.assign(team=df["away_team"].astype(str), gf=df["away_goals"].astype(int),
+                     ga=df["home_goals"].astype(int))[["date", "league", "team", "gf", "ga"]]
+    long = pd.concat([home, away]).sort_values(["team", "date"])
+    long["pts"] = np.where(long["gf"] > long["ga"], 3, np.where(long["gf"] == long["ga"], 1, 0))
+    crests = crest_map()
+    form_rows, attack_rows, defence_rows = [], [], []
+    for team, g in long.groupby("team"):
+        last5, last10 = g.tail(5), g.tail(10)
+        league_name = str(g.iloc[-1]["league"]) if "league" in g else "Unknown"
+        form_rows.append({"team": team, "league": league_name, "crest_url": crests.get(team),
+                          "value": int(last5["pts"].sum()),
+                          "detail": f"GD {int(last5['gf'].sum() - last5['ga'].sum()):+d} · last 5"})
+        if len(last10) >= 8:
+            attack_rows.append({"team": team, "league": league_name, "crest_url": crests.get(team),
+                                "value": round(float(last10["gf"].mean()), 2),
+                                "detail": f"{float(last10['gf'].mean()):.2f} goals/game (last 10)"})
+            defence_rows.append({"team": team, "league": league_name, "crest_url": crests.get(team),
+                                 "value": round(float((last10["ga"] == 0).mean()), 3),
+                                 "detail": f"{float((last10['ga'] == 0).mean() * 100):.0f}% clean sheets (last 10) · conceded {float(last10['ga'].mean()):.2f}/game"})
+    form_rows.sort(key=lambda r: (-r["value"], r["team"]))
+    attack_rows.sort(key=lambda r: (-r["value"], r["team"]))
+    defence_rows.sort(key=lambda r: (-r["value"], r["team"]))
+    return {"hottest_form": form_rows[:5], "best_attack": attack_rows[:5], "best_defence": defence_rows[:5]}
+
+
+@app.get("/api/seasons")
+def seasons(league: str = "All"):
+    return build_seasons(load_df(), league)
+
+
+@app.get("/api/insights")
+def insights():
+    return build_insights(load_df())
 
 
 @app.get("/api/competitions")

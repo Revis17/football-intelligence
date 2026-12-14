@@ -30,6 +30,18 @@ def test_duplicate_rejected(tmp_path):
     assert len(load_matches(db_path=db)) == 1
 
 
+def test_insert_fixtures_dedup(tmp_path):
+    from database.db import insert_fixtures, load_fixtures
+    db = tmp_path / "fx.db"
+    df = pd.DataFrame([{"date": "2026-09-01", "league": "Premier League",
+                        "home_team": "Arsenal FC", "away_team": "Chelsea FC",
+                        "data_source": "openfootball"}])
+    assert insert_fixtures(df, db_path=db) == {"inserted": 1, "duplicates": 0}
+    assert insert_fixtures(df, db_path=db) == {"inserted": 0, "duplicates": 1}
+    loaded = load_fixtures(db_path=db, league="Premier League")
+    assert len(loaded) == 1
+
+
 def test_backup_created(tmp_path):
     db = tmp_path / "t.db"
     insert_matches(_df(), db_path=db)

@@ -10,65 +10,70 @@
 <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-<div class="app">
-  <!-- ===================== SIDEBAR ===================== -->
-  <aside class="sidebar" id="sidebar">
+  <!-- floating glass navigation -->
+  <header class="topnav">
     <div class="brand">
       <img class="brand-logo" src="static/logo-512.png" alt="Football Intelligence logo" />
-      <div class="brand-text">
-        <div class="brand-name">Football<br/>Intelligence</div>
+      <div>
+        <div class="brand-name">Football Intelligence</div>
         <div class="brand-sub">PROBABILITY ENGINE</div>
       </div>
     </div>
-    <nav class="nav" id="mainNav">
-      <button data-view="dashboard" class="nav-item active"><span class="nav-ic">◈</span>Dashboard</button>
-      <button data-view="predictor" class="nav-item"><span class="nav-ic">◎</span>Match Predictor</button>
-      <button data-view="team" class="nav-item"><span class="nav-ic">♟</span>Team Analysis</button>
-      <button data-view="league" class="nav-item"><span class="nav-ic">🏆</span>League Analysis</button>
-      <button data-view="matches" class="nav-item"><span class="nav-ic">▤</span>Matches &amp; Results</button>
-      <button data-view="scores" class="nav-item"><span class="nav-ic">▦</span>Correct Score</button>
-      <button data-view="goals" class="nav-item"><span class="nav-ic">⚽</span>Goals Probability</button>
-      <button data-view="models" class="nav-item"><span class="nav-ic">📈</span>Model Performance</button>
-      <button data-view="data" class="nav-item"><span class="nav-ic">🗄</span>Data &amp; Leagues</button>
+    <nav class="navpill" id="mainNav">
+      <button data-view="dashboard" class="nav-item active">Dashboard</button>
+      <button data-view="predictor" class="nav-item">Predictor</button>
+      <button data-view="team" class="nav-item">Teams</button>
+      <button data-view="league" class="nav-item">Standings</button>
+      <button data-view="matches" class="nav-item">Matches</button>
+      <button data-view="scores" class="nav-item">Correct Score</button>
+      <button data-view="goals" class="nav-item">Goals</button>
+      <button data-view="models" class="nav-item">Models</button>
+      <button data-view="data" class="nav-item">Data</button>
     </nav>
-    <div class="sidebar-foot">
-      <div class="db-pill" id="dbPill">● database: loading…</div>
-      <div class="side-note">Probabilities are statistical estimates — never guaranteed outcomes.</div>
+    <div class="top-actions">
+      <span class="db-pill" id="dbPill">● loading…</span>
+      <button class="kbd-btn" id="paletteBtn" title="Quick search (Ctrl/Cmd+K)">⌘K</button>
+      <a class="gh-link" href="https://github.com/Revis17/football-intelligence" target="_blank" rel="noopener" aria-label="GitHub repository">
+        <svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.19 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+      </a>
     </div>
-  </aside>
+  </header>
 
-  <!-- ===================== MAIN ===================== -->
   <main class="main">
-    <header class="topbar">
-      <button class="menu-btn" id="menuBtn" aria-label="Toggle navigation">☰</button>
+    <div class="page-head">
       <div>
         <h1 id="viewTitle">Dashboard</h1>
         <div class="view-sub" id="viewSub">European football, quantified.</div>
       </div>
-      <div class="topbar-right">
+      <div class="head-chips">
         <span class="chip" id="chipMatches">— matches</span>
         <span class="chip chip-accent" id="chipLeagues">— leagues</span>
       </div>
-    </header>
+    </div>
 
     <!-- DASHBOARD -->
     <section class="view active" id="view-dashboard">
-      <div class="cards" id="dashCards">
-        <div class="card stat"><div class="stat-label">Matches in database</div><div class="stat-value" id="statMatches">—</div></div>
-        <div class="card stat"><div class="stat-label">Real (non-synthetic)</div><div class="stat-value" id="statReal">—</div></div>
-        <div class="card stat"><div class="stat-label">Leagues &amp; cups</div><div class="stat-value" id="statLeagues">—</div></div>
-        <div class="card stat"><div class="stat-label">Teams tracked</div><div class="stat-value" id="statTeams">—</div></div>
+      <div class="bento">
+        <div class="card stat bento-hero">
+          <div class="stat-label">Matches intelligence</div>
+          <div class="stat-value" id="statMatches">—</div>
+          <div class="stat-note" id="statHeroNote">real historical results across Europe</div>
+        </div>
+        <div class="card stat"><div class="stat-label">Real data</div><div class="stat-value" id="statReal">—</div><div class="stat-note">non-synthetic</div></div>
+        <div class="card stat"><div class="stat-label">Competitions</div><div class="stat-value" id="statLeagues">—</div><div class="stat-note">UCL · UEL · UECL · leagues</div></div>
+        <div class="card stat"><div class="stat-label">Teams</div><div class="stat-value" id="statTeams">—</div><div class="stat-note">tracked clubs</div></div>
+        <div class="card stat"><div class="stat-label">Engine</div><div class="stat-value" style="font-size:19px;padding-top:8px">Poisson × Elo × ML</div><div class="stat-note">ensemble probabilities</div></div>
       </div>
       <div class="grid-2">
         <div class="card">
-          <div class="card-head"><h3>League table</h3>
-            <select class="select league-select" id="dashLeague"></select></div>
-          <div id="dashTableWrap" class="table-wrap">Loading…</div>
+          <div class="card-head"><h3>Standings</h3><span class="hint" id="dashSeasonNote"></span>
+            <select class="select league-select" id="dashLeague" style="margin-left:auto"></select></div>
+          <div id="dashStandings"><div class="skel" style="height:280px"></div></div>
         </div>
         <div class="card">
           <div class="card-head"><h3>Team goals trend</h3>
-            <select class="select team-select" id="dashTeam"></select></div>
-          <canvas id="dashChart" height="220"></canvas>
+            <select class="select team-select" id="dashTeam" style="margin-left:auto"></select></div>
+          <canvas id="dashChart" height="240"></canvas>
           <div class="legend"><span class="lg lg-cyan"></span>Scored<span class="lg lg-rose"></span>Conceded</div>
         </div>
       </div>
@@ -92,7 +97,10 @@
         <div class="grid-2">
           <div class="card">
             <h3 id="predTitle">—</h3>
-            <div id="probBars"></div>
+            <div class="donut-wrap">
+              <div class="donut-box" id="donutWrap"></div>
+              <div class="legend-rows" id="probLegend"></div>
+            </div>
             <div id="predReliability"></div>
             <div id="predChips" class="chip-row"></div>
           </div>
@@ -119,24 +127,25 @@
         </div>
       </div>
       <div id="teamResult" class="hidden">
-        <div class="cards" id="teamCards"></div>
+        <div class="card" id="teamHero"></div>
+        <div class="bento" id="teamCards"></div>
         <div class="grid-2">
-          <div class="card"><h3>Recent form</h3><div id="teamForm"></div><div id="teamSplits" class="muted"></div></div>
           <div class="card"><h3>Goals scored / conceded (last 24)</h3><canvas id="teamChart" height="220"></canvas>
             <div class="legend"><span class="lg lg-cyan"></span>Scored<span class="lg lg-rose"></span>Conceded</div></div>
+          <div class="card"><h3>Home / away splits</h3><div id="teamSplits" class="muted"></div>
+            <h3 style="margin-top:18px">Recent results</h3><div id="teamResults"></div></div>
         </div>
-        <div class="card"><h3>Recent results (last 15)</h3><div id="teamResults" class="table-wrap"></div></div>
       </div>
     </section>
 
-    <!-- LEAGUE -->
+    <!-- LEAGUE / STANDINGS -->
     <section class="view" id="view-league">
       <div class="card">
-        <div class="card-head"><h3>League analysis</h3>
-          <select class="select league-select" id="leagueViewSelect"></select></div>
-        <div class="cards" id="leagueCards"></div>
-        <div id="leagueTableWrap" class="table-wrap">Loading…</div>
-        <div class="muted" id="leagueSeasonNote"></div>
+        <div class="card-head"><h3>Standings</h3>
+          <select class="select league-select" id="leagueViewSelect" style="margin-left:auto"></select></div>
+        <div class="bento" id="leagueCards"></div>
+        <div id="leagueStandings"><div class="skel" style="height:280px"></div></div>
+        <div class="muted" id="leagueSeasonNote" style="margin-top:10px"></div>
         <div id="leagueExtremes"></div>
       </div>
     </section>
@@ -144,7 +153,7 @@
     <!-- MATCHES -->
     <section class="view" id="view-matches">
       <div class="card">
-        <div class="card-head"><h3>All matches &amp; results</h3><span class="hint">Click any match for full details</span></div>
+        <div class="card-head"><h3>All matches &amp; results</h3><span class="hint">Tap any match for full details</span></div>
         <div class="controls">
           <label>League<select class="select league-select" id="matchesLeague"></select></label>
           <label>Team<select class="select team-select" id="matchesTeam"></select></label>
@@ -152,11 +161,9 @@
           <button class="btn-primary" id="matchesBtn">Load</button>
         </div>
       </div>
-      <div class="card">
-        <div class="card-head"><h3>Results</h3><span class="hint" id="matchesCount"></span></div>
-        <div id="matchesWrap" class="table-wrap">Loading…</div>
-      </div>
-      <div class="card hidden" id="matchDetailCard">
+      <div id="matchesCount" class="muted" style="margin-bottom:12px"></div>
+      <div id="matchesWrap"><div class="skel" style="height:200px"></div></div>
+      <div class="card hidden" id="matchDetailCard" style="margin-top:18px">
         <h3>Match detail</h3>
         <div id="matchDetail"></div>
       </div>
@@ -204,16 +211,15 @@
     <!-- MODELS -->
     <section class="view" id="view-models">
       <div class="card">
-        <div class="card-head"><h3>Model performance — chronological backtest</h3>
-          <span class="hint">Out-of-sample only · Dixon–Coles</span></div>
+        <div class="card-head"><h3>Model performance</h3><span class="hint">Chronological out-of-sample backtest · Dixon–Coles</span></div>
         <div class="controls">
           <label>League<select class="select league-select" id="modelLeague"></select></label>
           <button class="btn-primary" id="modelBtn">Run backtest</button>
         </div>
-        <div class="muted" id="modelNote">Evaluating on a sampled expanding window (every 5th match) to keep it fast. Lower log-loss / Brier is better.</div>
+        <div class="muted" id="modelNote">Sampled expanding window (every 5th match) to keep it fast. Lower log-loss / Brier is better.</div>
       </div>
       <div id="modelResult" class="hidden">
-        <div class="cards" id="modelCards"></div>
+        <div class="bento" id="modelCards"></div>
         <div class="card"><h3>Confusion matrix (rows = actual H/D/A)</h3><div id="modelConf" class="table-wrap"></div></div>
       </div>
     </section>
@@ -222,16 +228,24 @@
     <section class="view" id="view-data">
       <div class="card">
         <div class="card-head"><h3>Data &amp; European leagues</h3><span class="hint">Real imported results (openfootball)</span></div>
-        <div id="dataCounts" class="table-wrap">Loading…</div>
+        <div id="dataCounts"></div>
         <p class="muted">Add more data anytime: run <code>python scripts/import_openfootball.py</code> for
         UCL/UEL/UECL + 26 more leagues, or import any CSV (football-data.co.uk format supported)
-        from the Streamlit app's Historical Database page. The database file stays on this device only.</p>
+        from the Streamlit app's Historical Database page. The database stays on this device only.</p>
       </div>
     </section>
 
     <footer class="foot">Football Intelligence · probabilities are statistical estimates, not guaranteed outcomes · not betting advice</footer>
   </main>
-</div>
+
+  <!-- command palette -->
+  <div id="palette" class="palette-backdrop hidden">
+    <div class="palette">
+      <input id="paletteInput" type="text" placeholder="Search views and teams…" autocomplete="off" />
+      <div class="palette-results" id="paletteResults"></div>
+    </div>
+  </div>
+  <div id="toastWrap"></div>
 <script src="app.js"></script>
 </body>
 </html>

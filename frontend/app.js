@@ -1,8 +1,12 @@
-/* Football Intelligence — premium frontend logic (vanilla JS, no frameworks) */
+/* Football Intelligence — premium frontend (vanilla JS)
+   Views: dashboard · predictor (donut + odds EV) · team · standings ·
+   matches explorer + detail · correct score · goals · models · data.
+   Extras: ⌘K command palette, toasts, skeleton loaders, team avatars. */
 "use strict";
 const $ = (id) => document.getElementById(id);
 const pct = (p, d = 1) => (p * 100).toFixed(d) + "%";
 let META = null;
+let MATCHES_CACHE = [];
 
 async function api(path, options) {
   const res = await fetch(path, options);
@@ -17,6 +21,13 @@ const post = (path, body) => api(path, {
   method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
 });
 
+function toast(msg, kind = "ok") {
+  const el = document.createElement("div");
+  el.className = "toast " + kind;
+  el.textContent = msg;
+  $("toastWrap").appendChild(el);
+  setTimeout(() => el.remove(), 3600);
+}
 function setError(container, err) {
   container.innerHTML = `<div class="error-box">⚠ ${err.message || err}</div>`;
 }
@@ -25,6 +36,26 @@ function setLoading(btn, text) {
 }
 function clearLoading(btn) {
   if (btn) { btn.disabled = false; if (btn.dataset.orig) btn.textContent = btn.dataset.orig; }
+}
+
+/* ---------------- team avatars & pills ---------------- */
+const AVATAR_GRADS = [
+  "linear-gradient(135deg,#6366F1,#8B5CF6)", "linear-gradient(135deg,#0891B2,#22D3EE)",
+  "linear-gradient(135deg,#E11D48,#FB7185)", "linear-gradient(135deg,#D97706,#F59E0B)",
+  "linear-gradient(135deg,#059669,#34D399)", "linear-gradient(135deg,#2563EB,#60A5FA)",
+  "linear-gradient(135deg,#9333EA,#C084FC)", "linear-gradient(135deg,#0D9488,#2DD4BF)",
+];
+function avatar(name, cls = "") {
+  const words = String(name).split(/\s+/).filter(w => !/^(fc|afc|cf|sc|sk|fk|if|bk)$/i.test(w));
+  const initials = ((words[0] || "?")[0] + (words[1] ? words[1][0] : "")).toUpperCase();
+  let hash = 0;
+  for (const ch of String(name)) hash += ch.charCodeAt(0);
+  const bg = AVATAR_GRADS[hash % AVATAR_GRADS.length];
+  return `<span class="avatar ${cls}" style="background:${bg}">${initials}</span>`;
+}
+function formPills(s, small = false) {
+  return [...(s || "")].map(ch =>
+    `<span class="fp ${small ? "fp-sm" : ""} fp-${ch === "W" || ch === "D" || ch === "L" ? ch : "D"}">${ch}</span>`).join("");
 }
 
 /* ---------------- selects ---------------- */
@@ -44,19 +75,13 @@ async function fillTeams(league, selectEl, keepValue) {
 function wireCascade(leagueEl, teamEls, onChange) {
   leagueEl.addEventListener("change", async () => {
     const league = leagueEl.value;
-    let first = null;
     for (const [el, keep] of teamEls) {
-      const teams = await fillTeams(league, el, keep ? el.value : null);
+      await fillTeams(league, el, keep ? el.value : null);
       if (el.id === "matchesTeam") {
         el.insertAdjacentHTML("afterbegin", '<option value="">All teams</option>');
         el.value = "";
       }
-      if (!first) first = teams[0];
-      if (keep && first && el.value === teams[0] && teams.length > 1 && el !== teamEls[0][0]) {
-        // away selector defaults to a different team than home
-      }
     }
-    // ensure home != away where both selects exist
     if (teamEls.length === 2) {
       const [hEl, aEl] = teamEls.map(x => x[0]);
       if (hEl.value === aEl.value) {
@@ -68,28 +93,43 @@ function wireCascade(leagueEl, teamEls, onChange) {
   });
 }
 
-/* ---------------- rendering helpers ---------------- */
-function miniPills(s) {
-  return [...(s || "")].map(ch =>
-    `<span class="fp fp-sm fp-${ch === "W" || ch === "D" || ch === "L" ? ch : "D"}">${ch}</span>`).join("");
+/* ---------------- standings ---------------- */
+function standingsHTML(table, leagueName) {
+  const applyZones = table.length >= 14 && !/^UEFA/i.test(leagueName || "");
+  const zoneCls = (i) => {
+    if (!applyZones) return "";
+    if (i < 4) return "zone-ucl";
+    if (i === 4) return "zone-uel";
+    if (i === 5) return "zone-uecl";
+    if (i >= table.length - 3) return "zone-rel";
+    return "";
+  };
+  const head = `<div class="stand-row head"><span>#</span><span></span><span>Team</span>` +
+    `<span class="num">P</span><span class="num stand-hide-m">W</span><span class="num stand-hide-m">D</span>` +
+    `<span class="num stand-hide-m">L</span><span class="num stand-hide-m">GF</span><span class="num stand-hide-m">GA</span>` +
+    `<span class="num">GD</span><span class="num">Pts</span><span class="stand-hide-m">Form</span></div>`;
+  const rows = table.map((r, i) => {
+    const gd = r.GD >= 0 ? "+" + r.GD : r.GD;
+    return `<div class="stand-row">${zoneCls(i) ? `<span class="zone ${zoneCls(i)}"></span>` : ""}` +
+      `<span class="stand-pos">${i + 1}</span>${avatar(r.team)}` +
+      `<span class="stand-team"><span>${r.team}</span></span>` +
+      `<span class="num">${r.P}</span><span class="num stand-hide-m">${r.W}</span><span class="num stand-hide-m">${r.D}</span>` +
+      `<span class="num stand-hide-m">${r.L}</span><span class="num stand-hide-m">${r.GF}</span><span class="num stand-hide-m">${r.GA}</span>` +
+      `<span class="num">${gd}</span><span class="num stand-pts">${r.Pts}</span>` +
+      `<span class="stand-hide-m">${formPills(r.form5, true)}</span></div>`;
+  }).join("");
+  return head + rows;
 }
-const STANDINGS_COLS = [
-  { key: "team", label: "#" }, { key: "P", label: "P", num: 1 }, { key: "W", label: "W", num: 1 },
-  { key: "D", label: "D", num: 1 }, { key: "L", label: "L", num: 1 }, { key: "GF", label: "GF", num: 1 },
-  { key: "GA", label: "GA", num: 1 }, { key: "GD", label: "GD", num: 1 }, { key: "Pts", label: "Pts", num: 1 },
-  { key: "form5", label: "Form", fmt: (v) => miniPills(v) },
-];
 
+/* ---------------- tables / bars / donut ---------------- */
 function tableHTML(rows, cols) {
   const head = cols.map(c => `<th class="${c.num ? "num" : ""}">${c.label}</th>`).join("");
   const body = rows.map(r => "<tr>" + cols.map(c => {
     const v = r[c.key];
-    const txt = c.fmt ? c.fmt(v) : v;
-    return `<td class="${c.num ? "num" : ""}">${txt}</td>`;
+    return `<td class="${c.num ? "num" : ""}">${c.fmt ? c.fmt(v) : v}</td>`;
   }).join("") + "</tr>").join("");
   return `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
 }
-
 function barRow(label, value, cls, valText) {
   return `<div class="pb-row"><div class="pb-label">${label}</div>
     <div class="pb-track"><div class="pb-fill ${cls}" data-w="${(value * 100).toFixed(1)}"></div></div>
@@ -101,10 +141,40 @@ function animateBars(root) {
     requestAnimationFrame(() => requestAnimationFrame(() => { el.style.width = el.dataset.w + "%"; }));
   });
 }
-
-function lerpColor(a, b, t) {
-  return a.map((v, i) => Math.round(v + (b[i] - v) * t));
+function renderDonut(container, probs) {
+  const C = 2 * Math.PI * 70;
+  const segs = [
+    { key: "home", color: "#818CF8", label: "Home win" },
+    { key: "draw", color: "#94A3B8", label: "Draw" },
+    { key: "away", color: "#FB7185", label: "Away win" },
+  ];
+  let offset = 0;
+  const segHtm = segs.map(s => {
+    const len = Math.max(0, (probs[s.key] || 0)) * C;
+    const el = `<circle class="donut-seg" data-len="${len}" data-off="${-offset}" cx="95" cy="95" r="70"
+      fill="none" stroke="${s.color}" stroke-width="19" stroke-dasharray="0 ${C}" stroke-dashoffset="${-offset}"/>`;
+    offset += len;
+    return el;
+  }).join("");
+  const best = segs.reduce((a, b) => (probs[b.key] > probs[a.key] ? b : a));
+  container.innerHTML =
+    `<svg width="190" height="190" viewBox="0 0 190 190">
+       <circle cx="95" cy="95" r="70" fill="none" stroke="rgba(255,255,255,.06)" stroke-width="19"/>
+       ${segHtm}
+     </svg>
+     <div class="donut-center"><div class="donut-pct">${pct(probs[best.key], 0)}</div>
+     <div class="donut-lab">${best.label}</div></div>`;
+  container.querySelectorAll(".donut-seg").forEach(c => {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      c.setAttribute("stroke-dasharray", `${c.dataset.len} ${C - parseFloat(c.dataset.len)}`);
+      c.setAttribute("stroke-dashoffset", c.dataset.off);
+    }));
+  });
+  return segs;
 }
+
+/* ---------------- heatmap & charts ---------------- */
+function lerpColor(a, b, t) { return a.map((v, i) => Math.round(v + (b[i] - v) * t)); }
 function heatColor(t) {
   const c1 = [49, 48, 163], c2 = [34, 211, 238], dark = [23, 27, 54];
   const c = t < 0.5 ? lerpColor(dark, c1, t * 2) : lerpColor(c1, c2, (t - 0.5) * 2);
@@ -126,10 +196,8 @@ function renderHeatmap(container, matrix, home, away) {
       html += `<div class="hm-cell" title="${home} ${i}–${j} ${away}: ${pct(p, 2)}" style="background:${bg};color:${fg}">${p >= 0.008 ? pct(p, 1) : ""}</div>`;
     }
   }
-  html += "</div>";
-  container.innerHTML = html;
+  container.innerHTML = html + "</div>";
 }
-
 function drawLineChart(canvas, labels, s1, s2) {
   const dpr = window.devicePixelRatio || 1;
   const W = canvas.clientWidth || 520, H = canvas.clientHeight || 220;
@@ -140,14 +208,12 @@ function drawLineChart(canvas, labels, s1, s2) {
   ctx.clearRect(0, 0, W, H);
   const pad = { l: 34, r: 12, t: 14, b: 26 };
   const cw = W - pad.l - pad.r, ch = H - pad.t - pad.b;
-  const all = [...s1, ...s2];
-  const maxV = Math.max(3, ...all);
+  const maxV = Math.max(3, ...s1, ...s2);
   ctx.font = "11px Inter, sans-serif";
   for (let g = 0; g <= 3; g++) {
     const y = pad.t + (ch * g) / 3;
-    const val = (maxV * (1 - g / 3)).toFixed(0);
     ctx.strokeStyle = "rgba(148,163,184,.12)"; ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
-    ctx.fillStyle = "#8B93A7"; ctx.textAlign = "right"; ctx.fillText(val, pad.l - 8, y + 4);
+    ctx.fillStyle = "#8B93A7"; ctx.textAlign = "right"; ctx.fillText((maxV * (1 - g / 3)).toFixed(0), pad.l - 8, y + 4);
   }
   const plot = (data, color) => {
     if (!data.length) return;
@@ -173,8 +239,8 @@ const VIEW_TITLES = {
   dashboard: ["Dashboard", "European football, quantified."],
   predictor: ["Match Predictor", "Ensemble probabilities for your fixture."],
   team: ["Team Analysis", "Form, splits and efficiency."],
-  league: ["League Analysis", "Tables and scoring patterns."],
-  matches: ["Matches & Results", "Browse every match — click for full detail."],
+  league: ["Standings", "Latest-season tables across Europe."],
+  matches: ["Matches & Results", "Browse every match — tap for full detail."],
   scores: ["Correct Score Explorer", "Full scoreline probability grid."],
   goals: ["Goals Probability", "Totals, over/under and BTTS."],
   models: ["Model Performance", "Chronological out-of-sample backtest."],
@@ -186,23 +252,20 @@ function showView(name) {
   document.querySelectorAll(".nav-item").forEach(b => b.classList.toggle("active", b.dataset.view === name));
   const [t, s] = VIEW_TITLES[name] || [name, ""];
   $("viewTitle").textContent = t; $("viewSub").textContent = s;
-  $("sidebar").classList.remove("open");
   window.scrollTo({ top: 0 });
 }
 
 async function loadDashboard() {
   const league = $("dashLeague").value;
-  const teams = await fillTeams(league, $("dashTeam"), $("dashTeam").value);
+  await fillTeams(league, $("dashTeam"), $("dashTeam").value);
   const data = await api("/api/league?league=" + encodeURIComponent(league));
-  const rows = data.table.map((r, i) => ({ ...r, team: `${i + 1}. ${r.team}` }));
-  $("dashTableWrap").innerHTML = rows.length ? tableHTML(rows, STANDINGS_COLS)
+  $("dashStandings").innerHTML = data.table.length ? standingsHTML(data.table, league)
     : '<div class="muted">No matches for this league yet.</div>';
+  $("dashSeasonNote").textContent = data.season || "";
   if ($("dashTeam").value) {
-    const team = await api("/api/team", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ league, team: $("dashTeam").value }) }).catch(() => null);
+    const team = await post("/api/team", { league, team: $("dashTeam").value }).catch(() => null);
     if (team) drawLineChart($("dashChart"), team.series.dates, team.series.goals_for, team.series.goals_against);
   }
-  return teams;
 }
 
 async function loadLeagueView() {
@@ -219,16 +282,14 @@ async function loadLeagueView() {
   ];
   $("leagueCards").innerHTML = cards.map(([k, v]) =>
     `<div class="card stat" style="margin:0"><div class="stat-label">${k}</div><div class="stat-value">${v}</div></div>`).join("");
-  const rows = data.table.map((r, i) => ({ ...r, team: `${i + 1}. ${r.team}` }));
-  $("leagueTableWrap").innerHTML = rows.length ? tableHTML(rows, STANDINGS_COLS) : '<div class="muted">No data.</div>';
+  $("leagueStandings").innerHTML = data.table.length ? standingsHTML(data.table, league) : '<div class="muted">No data.</div>';
   $("leagueSeasonNote").textContent = data.season
-    ? `Standings: ${data.season} (${data.season_matches ?? rows.length} matches) · summary cards cover all imported seasons.` : "";
+    ? `Standings: ${data.season} (${data.season_matches ?? data.table.length} matches) · summary cards cover all imported seasons. Side bars: indigo = Champions League places, orange = Europa League, teal = Conference League, rose = relegation.` : "";
   const byGF = [...data.table].sort((a, b) => b.GF - a.GF).slice(0, 5);
   const byGA = [...data.table].sort((a, b) => a.GA - b.GA).slice(0, 5);
   const mini = (title, list, key) =>
     `<div><h3 style="margin-top:18px">${title}</h3>` +
-    `<table><tbody>` + list.map(r => `<tr><td>${r.team}</td><td class="num"><b>${r[key]}</b></td></tr>`).join("") +
-    `</tbody></table></div>`;
+    list.map(r => `<div class="score-row">${avatar(r.team)}<span>${r.team}</span><b>${r[key]}</b></div>`).join("") + `</div>`;
   $("leagueExtremes").innerHTML = data.table.length
     ? `<div class="grid-2">${mini("⚽ Best attack (goals for)", byGF, "GF")}${mini("🧱 Best defence (fewest conceded)", byGA, "GA")}</div>` : "";
 }
@@ -236,11 +297,9 @@ async function loadLeagueView() {
 function renderPredictInto(payload, els) {
   const p = payload.probs;
   els.title.textContent = `${payload.home} vs ${payload.away}`;
-  els.bars.innerHTML =
-    barRow("🏠 Home", p.home, "pb-home", pct(p.home)) +
-    barRow("🤝 Draw", p.draw, "pb-draw", pct(p.draw)) +
-    barRow("✈️ Away", p.away, "pb-away", pct(p.away));
-  animateBars(els.bars);
+  const segs = renderDonut(els.donut, p);
+  els.legend.innerHTML = segs.map(s =>
+    `<div class="legend-row"><span class="legend-dot" style="background:${s.color}"></span>${s.label}<b>${pct(p[s.key])}</b></div>`).join("");
   const rel = payload.reliability || {};
   const cls = rel.level === "High data reliability" ? "badge-high" :
     rel.level === "Low data reliability" ? "badge-low" : "badge-moderate";
@@ -258,8 +317,8 @@ function renderPredictInto(payload, els) {
     barRow("BTTS Yes", payload.btts_yes, "pb-home", pct(payload.btts_yes)) +
     barRow("BTTS No", payload.btts_no, "pb-draw", pct(payload.btts_no));
   animateBars(els.markets);
-  els.topScores.innerHTML = (payload.top_scores || []).slice(0, 8).map(([h, a, pr]) =>
-    `<div class="score-row"><span>${h} – ${a}</span><b>${pct(pr, 2)}</b></div>`).join("");
+  els.topScores.innerHTML = (payload.top_scores || []).slice(0, 8).map(([h, a, pr], i) =>
+    `<div class="score-row"><span class="rank">${i + 1}</span><span>${h} – ${a}</span><b>${pct(pr, 2)}</b></div>`).join("");
   if (els.odds) {
     const oa = payload.odds_analysis;
     if (oa && oa.available) {
@@ -280,12 +339,10 @@ async function runPredict(leagueEl, homeEl, awayEl, btn, render, extra = {}) {
   try {
     const payload = await post("/api/predict", { league: leagueEl.value, home: homeEl.value, away: awayEl.value, ...extra });
     render(payload);
+    toast(`Prediction ready: ${payload.home} vs ${payload.away}`);
     return payload;
   } catch (err) {
-    document.querySelectorAll(".error-box").forEach(e => e.remove());
-    const div = document.createElement("div");
-    setError(div, err);
-    btn.closest(".view").prepend(div.firstChild);
+    toast(err.message || "Prediction failed", "err");
     throw err;
   } finally { clearLoading(btn); }
 }
@@ -295,69 +352,57 @@ async function loadTeam() {
   const btn = $("teamBtn"); setLoading(btn, "Loading…");
   try {
     const t = await post("/api/team", { league, team });
-    const f5 = t.form5 || {}, f10 = t.form10 || {};
+    const f5 = t.form5 || {}, h = t.home || {}, a = t.away || {};
+    $("teamHero").innerHTML =
+      `<div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">${avatar(team, "avatar-lg")}` +
+      `<div><div style="font-size:24px;font-weight:800;letter-spacing:-.02em">${team}</div>` +
+      `<div class="muted">${league} · Elo ${t.elo ? Math.round(t.elo) : "—"} · played ${t.played ?? "—"}</div></div>` +
+      `<div style="margin-left:auto;text-align:right"><div class="muted" style="font-size:11px;font-weight:700;letter-spacing:.08em">LAST 5</div>` +
+      `<div class="form-pills" style="margin:6px 0 0">${formPills(f5.form)}</div></div></div>`;
     $("teamCards").innerHTML = [
-      ["Played", t.played], ["Goals scored / game", t.gf_avg?.toFixed(2)],
-      ["Goals conceded / game", t.ga_avg?.toFixed(2)],
-      ["Elo rating", t.elo ? Math.round(t.elo) : "—"],
+      ["Goals / game", t.gf_avg?.toFixed(2)], ["Conceded / game", t.ga_avg?.toFixed(2)],
+      ["Home pts/game", h.pts_per_game?.toFixed(2)], ["Away pts/game", a.pts_per_game?.toFixed(2)],
       ["xG / game", t.xg_avg != null ? t.xg_avg.toFixed(2) : "n/a"],
       ["Rest days", t.rest_days != null ? Math.round(t.rest_days) : "—"],
     ].map(([k, v]) => `<div class="card stat" style="margin:0"><div class="stat-label">${k}</div><div class="stat-value">${v ?? "—"}</div></div>`).join("");
-    const pills = (s) => [...(s || "")].map(ch =>
-      `<span class="fp fp-${ch === "W" || ch === "D" || ch === "L" ? ch : "D"}">${ch}</span>`).join("");
-    $("teamForm").innerHTML =
-      `<div class="muted">Last 5 (${f5.points ?? 0} pts)</div><div class="form-pills">${pills(f5.form) || "—"}</div>` +
-      `<div class="muted">Last 10 (${f10.points ?? 0} pts)</div><div class="form-pills">${pills(f10.form) || "—"}</div>`;
-    const h = t.home || {}, a = t.away || {};
     $("teamSplits").innerHTML =
       `🏠 Home: P${h.played ?? 0} · ${h.w ?? 0}W ${h.d ?? 0}D ${h.l ?? 0}L · GF ${(h.gf_avg ?? 0).toFixed(2)} · GA ${(h.ga_avg ?? 0).toFixed(2)}<br>` +
       `✈️ Away: P${a.played ?? 0} · ${a.w ?? 0}W ${a.d ?? 0}D ${a.l ?? 0}L · GF ${(a.gf_avg ?? 0).toFixed(2)} · GA ${(a.ga_avg ?? 0).toFixed(2)}`;
     $("teamResults").innerHTML = (t.recent_results && t.recent_results.length)
-      ? tableHTML(t.recent_results, [
-          { key: "date", label: "Date" }, { key: "opponent", label: "Opponent" },
-          { key: "venue", label: "Venue" }, { key: "score", label: "Score", num: true },
-          { key: "result", label: "Result", fmt: (v) => `<span class="fp fp-sm fp-${v}">${v}</span>` },
-        ])
+      ? t.recent_results.map(r => {
+          const [gf, ga] = r.score.split("–").map(Number);
+          const win = r.result === "W";
+          return `<div class="score-row">${avatar(r.opponent)}<span>${r.venue === "H" ? "vs" : "@"} ${r.opponent} <span class="muted">· ${r.date}</span></span>` +
+            `<b>${r.score}</b><span class="fp ${win ? "" : ""} fp-${r.result}">${r.result}</span></div>`;
+        }).join("")
       : '<div class="muted">No recent matches.</div>';
     $("teamResult").classList.remove("hidden");
     requestAnimationFrame(() => drawLineChart($("teamChart"), t.series.dates, t.series.goals_for, t.series.goals_against));
   } catch (err) {
     $("teamResult").classList.remove("hidden");
-    $("teamCards").innerHTML = ""; setError($("teamForm"), err);
-  } finally { clearLoading(btn); }
-}
-
-async function loadModels() {
-  const btn = $("modelBtn"); setLoading(btn, "Running (may take ~30s)…");
-  try {
-    const r = await api("/api/backtest?league=" + encodeURIComponent($("modelLeague").value) + "&step=5");
-    if (!r.n) { $("modelResult").classList.remove("hidden"); $("modelCards").innerHTML = `<div class="muted">${r.message || "Insufficient data"}</div>`; return; }
-    $("modelCards").innerHTML = [
-      ["Matches tested", r.n], ["Accuracy", pct(r.accuracy)],
-      ["Log loss ↓", r.log_loss.toFixed(3)], ["Brier ↓", r.brier.toFixed(3)],
-      ["RPS ↓", r.rps.toFixed(3)],
-    ].map(([k, v]) => `<div class="card stat" style="margin:0"><div class="stat-label">${k}</div><div class="stat-value">${v}</div></div>`).join("");
-    const cm = r.confusion_matrix;
-    $("modelConf").innerHTML = `<table><thead><tr><th></th><th class="num">Pred H</th><th class="num">Pred D</th><th class="num">Pred A</th></tr></thead><tbody>` +
-      cm.map((row, i) => `<tr><td>Actual ${["H", "D", "A"][i]}</td>` + row.map(v => `<td class="num">${v}</td>`).join("") + "</tr>").join("") +
-      `</tbody></table><div class="muted" style="margin-top:8px">${r.note || ""}</div>`;
-    $("modelResult").classList.remove("hidden");
-  } catch (err) {
-    $("modelResult").classList.remove("hidden"); $("modelCards").innerHTML = ""; setError($("modelConf"), err);
+    $("teamCards").innerHTML = ""; setError($("teamHero"), err);
   } finally { clearLoading(btn); }
 }
 
 /* ---------------- matches explorer ---------------- */
-let MATCHES_CACHE = [];
 function renderMatches(search) {
   const q = (search || "").trim().toLowerCase();
   const list = MATCHES_CACHE.filter(m => !q || m.home.toLowerCase().includes(q) || m.away.toLowerCase().includes(q));
   if (!list.length) { $("matchesWrap").innerHTML = '<div class="muted">No matches.</div>'; return; }
-  $("matchesWrap").innerHTML =
-    `<table><thead><tr><th>Date</th><th>Home</th><th>Away</th><th class="num">Score</th><th class="num">HT</th><th>League</th></tr></thead><tbody>` +
-    list.map(m => `<tr class="match-row" data-idx="${MATCHES_CACHE.indexOf(m)}"><td>${m.date}</td><td>${m.home}</td><td>${m.away}</td>` +
-      `<td class="num"><b>${m.score}</b></td><td class="num">${m.ht_score || "—"}</td><td>${m.league}</td></tr>`).join("") +
-    `</tbody></table>`;
+  $("matchesWrap").innerHTML = list.map(m => {
+    const [hg, ag] = m.score.split("–").map(Number);
+    const d = new Date(m.date + "T00:00:00");
+    const day = d.toLocaleDateString(undefined, { day: "2-digit" });
+    const mon = d.toLocaleDateString(undefined, { month: "short", year: "numeric" });
+    return `<div class="match-card" data-idx="${MATCHES_CACHE.indexOf(m)}">
+      <div class="match-date">${day}<br/>${mon}</div>
+      <div class="match-teams">
+        <div class="match-team ${hg < ag ? "loser" : ""}">${avatar(m.home)}<span>${m.home}</span><span class="score">${hg}</span></div>
+        <div class="match-team ${ag < hg ? "loser" : ""}">${avatar(m.away)}<span>${m.away}</span><span class="score">${ag}</span></div>
+      </div>
+      <span class="match-league">${m.league}${m.ht_score ? " · HT " + m.ht_score : ""}</span>
+    </div>`;
+  }).join("");
 }
 async function loadMatches() {
   const league = $("matchesLeague").value;
@@ -367,18 +412,16 @@ async function loadMatches() {
     const data = await api("/api/matches?league=" + encodeURIComponent(league) +
       (team ? "&team=" + encodeURIComponent(team) : "") + "&limit=150");
     MATCHES_CACHE = data.matches || [];
-    $("matchesCount").textContent = `${data.total.toLocaleString()} matches — showing ${MATCHES_CACHE.length} newest`;
+    $("matchesCount").textContent = `${data.total.toLocaleString()} matches — showing ${MATCHES_CACHE.length} newest. Tap a match for details.`;
     renderMatches($("matchesSearch").value);
   } catch (err) { setError($("matchesWrap"), err); }
   finally { clearLoading(btn); }
 }
 function ctxHTML(title, ctx, venueLabel) {
   const f5 = (ctx.form5 || {}), s = ctx.venue_split || {};
-  const pills = [...(f5.form || "")].map(ch =>
-    `<span class="fp fp-${ch === "W" || ch === "D" || ch === "L" ? ch : "D"}">${ch}</span>`).join("");
   return `<div class="card" style="margin:0"><h3>${title}</h3>
     <div class="muted">Last 5 (${f5.points ?? 0} pts) · GF ${f5.goals_for ?? "—"} · GA ${f5.goals_against ?? "—"}</div>
-    <div class="form-pills">${pills || "—"}</div>
+    <div class="form-pills">${formPills(f5.form) || "—"}</div>
     <div class="muted">${venueLabel}: P${s.played ?? 0} · ${s.w ?? 0}W ${s.d ?? 0}D ${s.l ?? 0}L · GF ${(s.gf_avg ?? 0).toFixed(2)} · GA ${(s.ga_avg ?? 0).toFixed(2)} · ${(s.pts_per_game ?? 0).toFixed(2)} pts/game</div></div>`;
 }
 async function openMatchDetail(m) {
@@ -396,6 +439,64 @@ async function openMatchDetail(m) {
   $("matchDetailCard").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
+/* ---------------- models ---------------- */
+async function loadModels() {
+  const btn = $("modelBtn"); setLoading(btn, "Running (may take ~30s)…");
+  try {
+    const r = await api("/api/backtest?league=" + encodeURIComponent($("modelLeague").value) + "&step=5");
+    if (!r.n) { $("modelResult").classList.remove("hidden"); $("modelCards").innerHTML = `<div class="muted">${r.message || "Insufficient data"}</div>`; return; }
+    $("modelCards").innerHTML = [
+      ["Matches tested", r.n], ["Accuracy", pct(r.accuracy)],
+      ["Log loss ↓", r.log_loss.toFixed(3)], ["Brier ↓", r.brier.toFixed(3)],
+      ["RPS ↓", r.rps.toFixed(3)],
+    ].map(([k, v]) => `<div class="card stat" style="margin:0"><div class="stat-label">${k}</div><div class="stat-value">${v}</div></div>`).join("");
+    $("modelConf").innerHTML = `<table><thead><tr><th></th><th class="num">Pred H</th><th class="num">Pred D</th><th class="num">Pred A</th></tr></thead><tbody>` +
+      r.confusion_matrix.map((row, i) => `<tr><td>Actual ${["H", "D", "A"][i]}</td>` + row.map(v => `<td class="num">${v}</td>`).join("") + "</tr>").join("") +
+      `</tbody></table><div class="muted" style="margin-top:8px">${r.note || ""}</div>`;
+    $("modelResult").classList.remove("hidden");
+    toast("Backtest complete");
+  } catch (err) {
+    $("modelResult").classList.remove("hidden"); $("modelCards").innerHTML = ""; setError($("modelConf"), err);
+  } finally { clearLoading(btn); }
+}
+
+/* ---------------- command palette ---------------- */
+const PALETTE_VIEWS = Object.entries(VIEW_TITLES).map(([key, [title]]) => ({ kind: "View", label: title, action: () => showView(key) }));
+function paletteItems(q) {
+  const s = (q || "").trim().toLowerCase();
+  const views = PALETTE_VIEWS.filter(v => !s || v.label.toLowerCase().includes(s)).slice(0, 4);
+  const teams = (META ? META.teams || [] : [])
+    .filter(t => !s || t.toLowerCase().includes(s)).slice(0, 8)
+    .map(t => ({ kind: "Team", label: t, action: () => selectTeamFromPalette(t) }));
+  return [...views, ...teams];
+}
+function renderPalette() {
+  const items = paletteItems($("paletteInput").value);
+  $("paletteResults").innerHTML = items.length
+    ? items.map((it, i) => `<button class="pal-item" data-i="${i}">${it.label}<span class="pal-kind">${it.kind}</span></button>`).join("")
+    : '<div class="muted" style="padding:12px">No results</div>';
+  $("paletteResults").dataset.items = JSON.stringify(items.map((_, i) => i));
+  window._palItems = items;
+}
+async function selectTeamFromPalette(name) {
+  closePalette();
+  try {
+    const data = await api("/api/matches?team=" + encodeURIComponent(name) + "&limit=1");
+    const league = (data.matches && data.matches[0] && data.matches[0].league) || $("teamLeague").value;
+    $("teamLeague").value = league;
+    await fillTeams(league, $("teamSelect"), name);
+    showView("team");
+    loadTeam();
+  } catch (e) { toast("Team not found: " + name, "err"); }
+}
+function openPalette() {
+  $("palette").classList.remove("hidden");
+  $("paletteInput").value = "";
+  renderPalette();
+  setTimeout(() => $("paletteInput").focus(), 30);
+}
+function closePalette() { $("palette").classList.add("hidden"); }
+
 /* ---------------- init ---------------- */
 async function init() {
   try {
@@ -404,17 +505,17 @@ async function init() {
     document.body.insertAdjacentHTML("afterbegin", `<div class="error-box" style="margin:16px">Cannot reach API: ${e.message}. Is api_server.py running?</div>`);
     return;
   }
-  $("dbPill").textContent = `● ${META.matches.toLocaleString()} matches · ${META.leagues.length} leagues`;
+  $("dbPill").textContent = `● ${META.matches.toLocaleString()} matches`;
   $("chipMatches").textContent = `${META.matches.toLocaleString()} matches`;
   $("chipLeagues").textContent = `${META.leagues.length} leagues`;
   $("statMatches").textContent = META.matches.toLocaleString();
   $("statReal").textContent = META.real_matches.toLocaleString();
   $("statLeagues").textContent = META.leagues.length;
   $("statTeams").textContent = META.teams.length;
+  $("statHeroNote").textContent = `${META.leagues.length} European competitions · ${META.teams.length} clubs tracked`;
 
   document.querySelectorAll(".league-select").forEach(sel => fillLeagues(sel));
 
-  // cascades
   wireCascade($("dashLeague"), [[$("dashTeam"), true]], () => loadDashboard().catch(console.error));
   wireCascade($("predLeague"), [[$("predHome"), false], [$("predAway"), false]]);
   wireCascade($("teamLeague"), [[$("teamSelect"), false]]);
@@ -424,52 +525,45 @@ async function init() {
   wireCascade($("goalsLeague"), [[$("goalsHome"), false], [$("goalsAway"), false]]);
   wireCascade($("modelLeague"), []);
 
-  // initial team fills (dispatch change handlers manually)
   for (const sel of document.querySelectorAll(".league-select")) {
     sel.dispatchEvent(new Event("change"));
   }
   await loadDashboard().catch(console.error);
   await loadLeagueView().catch(console.error);
 
-  // data view
   const counts = Object.entries(META.counts).sort((a, b) => b[1] - a[1]);
+  const maxC = counts.length ? counts[0][1] : 1;
   $("dataCounts").innerHTML = counts.length
-    ? tableHTML(counts.map(([k, v]) => ({ league: k, matches: v })),
-        [{ key: "league", label: "League / competition" }, { key: "matches", label: "Matches", num: true }])
+    ? counts.map(([k, v]) =>
+        `<div class="score-row"><span>${k}</span><span class="pb-track" style="max-width:280px"><span class="pb-fill pb-home" style="display:block;width:${Math.round(v / maxC * 100)}%"></span></span><b>${v.toLocaleString()}</b></div>`).join("")
     : '<div class="muted">No data yet.</div>';
 
-  // nav
   document.querySelectorAll(".nav-item").forEach(b =>
     b.addEventListener("click", () => showView(b.dataset.view)));
-  $("menuBtn").addEventListener("click", () => $("sidebar").classList.toggle("open"));
 
-  // predictor
   $("predBtn").addEventListener("click", () => {
     const oh = parseFloat($("oddsHome").value), ox = parseFloat($("oddsDraw").value), oa = parseFloat($("oddsAway").value);
     const odds = (oh > 1 && ox > 1 && oa > 1) ? { home: oh, draw: ox, away: oa } : undefined;
     return runPredict($("predLeague"), $("predHome"), $("predAway"), $("predBtn"), (p) =>
       renderPredictInto(p, {
-        wrap: $("predResult"), title: $("predTitle"), bars: $("probBars"),
+        wrap: $("predResult"), title: $("predTitle"), donut: $("donutWrap"), legend: $("probLegend"),
         reliability: $("predReliability"), chips: $("predChips"),
         factors: $("predFactors"), markets: $("predMarkets"), topScores: $("predTopScores"),
         odds: $("predOdds"),
       }), odds ? { odds } : {}).catch(() => {});
   });
 
-  // team
   $("teamBtn").addEventListener("click", loadTeam);
 
-  // correct score
   $("scoreBtn").addEventListener("click", () =>
     runPredict($("scoreLeague"), $("scoreHome"), $("scoreAway"), $("scoreBtn"), (p) => {
       $("scoreTitle").textContent = `${p.home} vs ${p.away}`;
       renderHeatmap($("heatmapWrap"), p.matrix, p.home, p.away);
-      $("scoreList").innerHTML = (p.top_scores || []).slice(0, 10).map(([h, a, pr]) =>
-        `<div class="score-row"><span>${h} – ${a}</span><b>${pct(pr, 2)}</b></div>`).join("");
+      $("scoreList").innerHTML = (p.top_scores || []).slice(0, 10).map(([h, a, pr], i) =>
+        `<div class="score-row"><span class="rank">${i + 1}</span><span>${h} – ${a}</span><b>${pct(pr, 2)}</b></div>`).join("");
       $("scoreResult").classList.remove("hidden");
     }).catch(() => {}));
 
-  // goals
   $("goalsBtn").addEventListener("click", () =>
     runPredict($("goalsLeague"), $("goalsHome"), $("goalsAway"), $("goalsBtn"), (p) => {
       const lines = Object.keys(p.over).sort((a, b) => a - b);
@@ -481,9 +575,8 @@ async function init() {
       p.matrix.forEach((row, i) => row.forEach((v, j) => { totals[i + j] = (totals[i + j] || 0) + v; }));
       const maxT = Math.max(...Object.values(totals), 1e-9);
       $("goalsDist").innerHTML = Object.keys(totals).sort((a, b) => a - b).map(t =>
-        barRow(`${t} goals`, totals[t] / maxT * (Math.max(...Object.values(totals))) / Math.max(...Object.values(totals)), "pb-home", pct(totals[t]))
+        barRow(`${t} goals`, totals[t], "pb-home", pct(totals[t]))
       ).join("");
-      // width relative to max is handled by barRow value<=1 for over/under; fix dist widths:
       $("goalsDist").querySelectorAll(".pb-fill").forEach((el, idx) => {
         const keys = Object.keys(totals).sort((a, b) => a - b);
         el.style.width = (totals[keys[idx]] / maxT * 100).toFixed(1) + "%";
@@ -495,18 +588,37 @@ async function init() {
       $("goalsResult").classList.remove("hidden");
     }).catch(() => {}));
 
-  // matches explorer
   $("matchesBtn").addEventListener("click", loadMatches);
   $("matchesSearch").addEventListener("input", (e) => renderMatches(e.target.value));
   $("matchesWrap").addEventListener("click", (e) => {
-    const tr = e.target.closest(".match-row");
-    if (!tr) return;
-    const m = MATCHES_CACHE[+tr.dataset.idx];
+    const card = e.target.closest(".match-card");
+    if (!card) return;
+    const m = MATCHES_CACHE[+card.dataset.idx];
     if (m) openMatchDetail(m).catch(err => setError($("matchDetail"), err));
   });
 
-  // models
   $("modelBtn").addEventListener("click", loadModels);
+
+  // command palette
+  $("paletteBtn").addEventListener("click", openPalette);
+  $("paletteInput").addEventListener("input", renderPalette);
+  $("paletteInput").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      const first = (window._palItems || [])[0];
+      if (first) first.action();
+    }
+  });
+  $("paletteResults").addEventListener("click", (e) => {
+    const btn = e.target.closest(".pal-item");
+    if (!btn) return;
+    const item = (window._palItems || [])[+btn.dataset.i];
+    if (item) item.action();
+  });
+  $("palette").addEventListener("click", (e) => { if (e.target === $("palette")) closePalette(); });
+  document.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openPalette(); }
+    if (e.key === "Escape") closePalette();
+  });
 
   window.addEventListener("resize", () => {
     if ($("view-dashboard").classList.contains("active")) loadDashboard().catch(() => {});

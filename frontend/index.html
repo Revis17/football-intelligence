@@ -70,7 +70,7 @@
       </div>
       <div class="grid-2">
         <div class="card">
-          <div class="card-head"><h3>Standings</h3><span class="hint" id="dashSeasonNote"></span>
+          <div class="card-head"><img id="dashCompLogo" class="comp-logo hidden" alt="" /><h3>Standings</h3><span class="hint" id="dashSeasonNote"></span>
             <select class="select league-select" id="dashLeague" style="margin-left:auto"></select></div>
           <div id="dashStandings"><div class="skel" style="height:280px"></div></div>
         </div>
@@ -107,9 +107,12 @@
             </div>
             <div id="predReliability"></div>
             <div id="predChips" class="chip-row"></div>
+            <div id="predMC" class="muted" style="margin-top:10px"></div>
           </div>
           <div class="card">
-            <h3>Why — key statistical factors</h3>
+            <h3>Head-to-head form (last 5)</h3>
+            <div id="predH2H"></div>
+            <h3 style="margin-top:18px">Why — key statistical factors</h3>
             <div id="predFactors"></div>
           </div>
         </div>
@@ -145,7 +148,7 @@
     <!-- LEAGUE / STANDINGS -->
     <section class="view" id="view-league">
       <div class="card">
-        <div class="card-head"><h3>Standings</h3>
+        <div class="card-head"><img id="leagueCompLogo" class="comp-logo hidden" alt="" /><h3>Standings</h3>
           <select class="select league-select" id="leagueViewSelect" style="margin-left:auto"></select></div>
         <div class="bento" id="leagueCards"></div>
         <div id="leagueStandings"><div class="skel" style="height:280px"></div></div>

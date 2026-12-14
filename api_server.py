@@ -109,6 +109,9 @@ def build_predict(df, league: str, home: str, away: str, odds: dict | None = Non
     if home not in teams or away not in teams:
         raise ValueError(f"Teams not found in league '{league}': {home} / {away}")
     result = MatchPredictor(sub).predict(home, away, odds=odds)
+    from analysis.form_analysis import recent_form as _rf
+    from models.monte_carlo import simulate as _simulate
+    _mc = _simulate(result["lambda_home"], result["lambda_away"], n=10_000, seed=42)
     mk = result["markets"]
     matrix = result["score_matrix"][:7, :7].round(5).tolist()
     return {
@@ -128,6 +131,9 @@ def build_predict(df, league: str, home: str, away: str, odds: dict | None = Non
         "half_time": result["half_time"],
         "odds_analysis": result.get("odds_analysis") or (analyse_odds(result["ensemble"]["probabilities"], odds) if odds else None),
         "context": _match_context(sub, home, away),
+        "form_home": _rf(sub, home, 5), "form_away": _rf(sub, away, 5),
+        "montecarlo_quick": {"n": _mc["n"], "seed": _mc["seed"], "probs": _mc["probs"],
+                             "top_scorelines": _mc["top_scorelines"][:3]},
     }
 
 
@@ -219,6 +225,16 @@ def build_team(df, league: str, team: str) -> dict:
     return summary
 
 
+def _comp_logo_map() -> dict:
+    try:
+        from database.db import load_competitions
+        cdf = load_competitions()
+        return {str(r["name"]): r["logo_url"] for _, r in cdf.iterrows()
+                if r.get("logo_url") not in (None, "")}
+    except Exception:
+        return {}
+
+
 def build_league(df, league: str) -> dict:
     from analysis.form_analysis import recent_form
     from analysis.league_analysis import league_summary, league_table
@@ -234,6 +250,7 @@ def build_league(df, league: str) -> dict:
         "league": league,
         "season": season_label,
         "season_matches": int(len(season_sub)),
+        "logo_url": _comp_logo_map().get(league),
         "summary": league_summary(sub),
         "table": table,
         "recent": sub.sort_values("date").tail(15)[["date", "home_team", "away_team", "home_goals", "away_goals"]]
@@ -283,6 +300,7 @@ def build_matches(df, league: str = "All", team: str | None = None,
         sub = sub[(sub["home_team"].astype(str) == team) | (sub["away_team"].astype(str) == team)]
     total = int(len(sub))
     _crests = crest_map()
+    _comp_logos = _comp_logo_map()
     page = sub.sort_values("date", ascending=False).iloc[offset:offset + limit]
     records = []
     for _, r in page.iterrows():
@@ -296,6 +314,7 @@ def build_matches(df, league: str = "All", team: str | None = None,
             "home_crest": _crests.get(str(r["home_team"])), "away_crest": _crests.get(str(r["away_team"])),
             "score": f"{int(r['home_goals'])}–{int(r['away_goals'])}",
             "ht_score": ht, "status": "FT",
+            "comp_logo": _comp_logos.get(str(r["league"]) if "league" in r else league),
         })
     return {"total": total, "offset": offset, "limit": limit, "matches": records}
 

@@ -54,6 +54,9 @@ function avatar(name, cls = "", crestUrl = null) {
   const img = crestUrl ? `<img class="crest" src="${crestUrl}" alt="" loading="lazy" onerror="this.remove()"/>` : "";
   return `<span class="badge-wrap avatar ${cls}" style="background:${bg}">${initials}${img}</span>`;
 }
+function crestOf(name) {
+  return (META && META.team_crests && META.team_crests[name]) || null;
+}
 function formPills(s, small = false) {
   return [...(s || "")].map(ch =>
     `<span class="fp ${small ? "fp-sm" : ""} fp-${ch === "W" || ch === "D" || ch === "L" ? ch : "D"}">${ch}</span>`).join("");
@@ -266,6 +269,9 @@ async function loadDashboard() {
   const data = await api("/api/league?league=" + encodeURIComponent(league));
   $("dashStandings").innerHTML = data.table.length ? standingsHTML(data.table, league)
     : '<div class="muted">No matches for this league yet.</div>';
+  const dLogo = $("dashCompLogo");
+  if (data.logo_url) { dLogo.src = data.logo_url; dLogo.classList.remove("hidden"); dLogo.onerror = () => dLogo.classList.add("hidden"); }
+  else dLogo.classList.add("hidden");
   $("dashSeasonNote").textContent = data.season || "";
   if ($("dashTeam").value) {
     const team = await post("/api/team", { league, team: $("dashTeam").value }).catch(() => null);
@@ -290,6 +296,9 @@ async function loadLeagueView() {
   $("leagueStandings").innerHTML = data.table.length ? standingsHTML(data.table, league) : '<div class="muted">No data.</div>';
   $("leagueSeasonNote").textContent = data.season
     ? `Standings: ${data.season} (${data.season_matches ?? data.table.length} matches) · summary cards cover all imported seasons. Side bars: indigo = Champions League places, orange = Europa League, teal = Conference League, rose = relegation.` : "";
+  const lLogo = $("leagueCompLogo");
+  if (data.logo_url) { lLogo.src = data.logo_url; lLogo.classList.remove("hidden"); lLogo.onerror = () => lLogo.classList.add("hidden"); }
+  else lLogo.classList.add("hidden");
   const byGF = [...data.table].sort((a, b) => b.GF - a.GF).slice(0, 5);
   const byGA = [...data.table].sort((a, b) => a.GA - b.GA).slice(0, 5);
   const mini = (title, list, key) =>
@@ -318,6 +327,18 @@ function renderPredictInto(payload, els) {
       ? `<span class="chip">Rest ${payload.context.rest_days_home ?? "—"}d / ${payload.context.rest_days_away ?? "—"}d</span>` +
         `<span class="chip">Last 14d ${payload.context.matches_last_14d_home} / ${payload.context.matches_last_14d_away} games</span>`
       : "");
+  if (els.h2h) {
+    const fh = payload.form_home || {}, fa = payload.form_away || {};
+    els.h2h.innerHTML =
+      `<div class="h2h-row">${avatar(payload.home, "", crestOf(payload.home))}<span><b>${payload.home}</b> <span class="muted">${fh.points ?? 0} pts · GF ${fh.goals_for ?? "—"}</span></span><span style="margin-left:auto">${formPills(fh.form)}</span></div>` +
+      `<div class="h2h-row">${avatar(payload.away, "", crestOf(payload.away))}<span><b>${payload.away}</b> <span class="muted">${fa.points ?? 0} pts · GF ${fa.goals_for ?? "—"}</span></span><span style="margin-left:auto">${formPills(fa.form)}</span></div>`;
+  }
+  if (els.mc && payload.montecarlo_quick) {
+    const mc = payload.montecarlo_quick;
+    const maxDiff = Math.max(...Object.keys(mc.probs).map(k => Math.abs(mc.probs[k] - p[k])));
+    els.mc.innerHTML = `🎲 <b style="color:#E6EAF2">Supercomputer</b> · ${mc.n.toLocaleString()} seeded sims: H ${pct(mc.probs.home)} · D ${pct(mc.probs.draw)} · A ${pct(mc.probs.away)} — ` +
+      (maxDiff < 0.04 ? "agrees with the ensemble ✓" : `differs from ensemble by up to ${pct(maxDiff, 0)}`);
+  }
   els.factors.innerHTML = `<ul class="factors">${(payload.factors || []).map(f => `<li>${f}</li>`).join("")}</ul>`;
   const o25 = payload.over["2.5"], u25 = payload.under["2.5"];
   els.markets.innerHTML =
@@ -416,7 +437,7 @@ function renderMatches(search) {
         <div class="match-team ${ag < hg ? "loser" : ""}">${avatar(m.away, "", m.away_crest)}<span>${m.away}</span><span class="score">${ag}</span></div>
       </div>
       <div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end">
-        <span class="match-league">${m.league}${m.ht_score ? " · HT " + m.ht_score : ""}</span>
+        <span class="match-league">${m.comp_logo ? `<img class="comp-logo" style="height:15px;vertical-align:-2px;margin-right:6px" src="${m.comp_logo}" alt="" loading="lazy" onerror="this.remove()"/>` : ""}${m.league}${m.ht_score ? " · HT " + m.ht_score : ""}</span>
         <button class="btn-primary predict-mini" data-predict-idx="${MATCHES_CACHE.indexOf(m)}">Predict</button>
       </div>
     </div>`;
@@ -695,7 +716,7 @@ async function init() {
         wrap: $("predResult"), title: $("predTitle"), donut: $("donutWrap"), legend: $("probLegend"),
         reliability: $("predReliability"), chips: $("predChips"),
         factors: $("predFactors"), markets: $("predMarkets"), topScores: $("predTopScores"),
-        odds: $("predOdds"),
+        odds: $("predOdds"), h2h: $("predH2H"), mc: $("predMC"),
       }), odds ? { odds } : {}).catch(() => {});
   });
 

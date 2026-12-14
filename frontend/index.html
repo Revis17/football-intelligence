@@ -123,6 +123,7 @@
             <h3>Head-to-head form (last 5)</h3>
             <div id="predH2H"></div>
             <h3 style="margin-top:18px">Why — key statistical factors</h3>
+            <div id="predBriefing" class="muted" style="margin-bottom:12px;line-height:1.65"></div>
             <div id="predFactors"></div>
           </div>
         </div>
@@ -160,6 +161,7 @@
       <div class="card">
         <div class="card-head"><img id="leagueCompLogo" class="comp-logo hidden" alt="" /><h3>Standings</h3>
           <button class="btn-primary" id="liveBtn" style="margin-left:auto;padding:9px 18px;font-size:13px">🔴 Live standings</button>
+          <input type="date" class="select" id="leagueAsOf" title="Time Machine: standings as of this date" />
           <select class="select" id="leagueSeason"></select>
           <select class="select league-select" id="leagueViewSelect"></select></div>
         <div class="bento" id="leagueCards"></div>

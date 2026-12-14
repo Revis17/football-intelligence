@@ -97,8 +97,19 @@ def test_build_league_season_param_and_insights(larger_df):
     assert "2024-25" in league["season"]
     assert league["season_matches"] > 0
     insights = api_server.build_insights(larger_df)
-    assert set(insights) == {"hottest_form", "best_attack", "best_defence"}
+    assert {"hottest_form", "best_attack", "best_defence"} <= set(insights)
     assert insights["hottest_form"] and insights["best_attack"] and insights["best_defence"]
+
+
+def test_time_machine_and_briefing_and_risers(larger_df):
+    # Time Machine: as_of mid-season -> fewer played matches than full data
+    league = api_server.build_league(larger_df, "Synthetic Test League", as_of="2024-09-30")
+    assert league["season_matches"] < len(larger_df)
+    teams = sorted(set(larger_df["home_team"]) | set(larger_df["away_team"]))
+    payload = api_server.build_predict(larger_df, "Synthetic Test League", teams[0], teams[1])
+    assert payload["briefing"] and any(teams[0] in s or teams[1] in s for s in payload["briefing"])
+    insights = api_server.build_insights(larger_df)
+    assert "risers" in insights and "fallers" in insights
 
 
 def test_http_health_meta_and_frontend():

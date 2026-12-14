@@ -127,10 +127,28 @@ def build_predict(df, league: str, home: str, away: str, odds: dict | None = Non
     if home not in teams or away not in teams:
         raise ValueError(f"Teams not found in league '{league}': {home} / {away}")
     result = MatchPredictor(sub).predict(home, away, odds=odds)
+    from analysis.form_analysis import head_to_head as _h2h
     from analysis.form_analysis import recent_form as _rf
+    from analysis.narrative import generate_briefing
     from models.monte_carlo import simulate as _simulate
     _mc = _simulate(result["lambda_home"], result["lambda_away"], n=10_000, seed=42)
     mk = result["markets"]
+    _fh, _fa = _rf(sub, home, 5), _rf(sub, away, 5)
+    try:
+        from analysis.advanced import team_momentum as _tm
+        _mom_h, _mom_a = _tm(sub, home), _tm(sub, away)
+    except Exception:
+        _mom_h = _mom_a = None
+    _h2h_data = _h2h(sub, home, away)
+    _ctx = _match_context(sub, home, away)
+    _briefing = generate_briefing(
+        home, away, form_home=_fh, form_away=_fa, momentum_home=_mom_h, momentum_away=_mom_a,
+        h2h=_h2h_data, probs=result["ensemble"]["probabilities"],
+        lambda_home=result["lambda_home"], lambda_away=result["lambda_away"],
+        over_25=mk["over"][2.5], btts_yes=mk["btts_yes"],
+        top_score=mk["top_scores"][0] if mk["top_scores"] else None,
+        reliability_level=result["reliability"].get("level", ""),
+        rest_home=_ctx.get("rest_days_home"), rest_away=_ctx.get("rest_days_away"))
     matrix = result["score_matrix"][:7, :7].round(5).tolist()
     return {
         "home": home, "away": away, "league": league,
@@ -149,7 +167,9 @@ def build_predict(df, league: str, home: str, away: str, odds: dict | None = Non
         "half_time": result["half_time"],
         "odds_analysis": result.get("odds_analysis") or (analyse_odds(result["ensemble"]["probabilities"], odds) if odds else None),
         "context": _match_context(sub, home, away),
-        "form_home": _rf(sub, home, 5), "form_away": _rf(sub, away, 5),
+        "form_home": _fh, "form_away": _fa,
+        "briefing": _briefing,
+        "momentum_home": (_mom_h or {}).get("index"), "momentum_away": (_mom_a or {}).get("index"),
         "montecarlo_quick": {"n": _mc["n"], "seed": _mc["seed"], "probs": _mc["probs"],
                              "top_scorelines": _mc["top_scorelines"][:3]},
     }
@@ -254,10 +274,12 @@ def _comp_logo_map() -> dict:
         return {}
 
 
-def build_league(df, league: str, season: str | None = None) -> dict:
+def build_league(df, league: str, season: str | None = None, as_of: str | None = None) -> dict:
     from analysis.form_analysis import recent_form
     from analysis.league_analysis import league_summary, league_table
     sub = league_subset(df, league)
+    if as_of:
+        sub = sub[sub["date"] <= pd.Timestamp(as_of)]
     # Standings = requested/latest season in the data; summary covers all seasons.
     season_sub, season_label = _season_window(sub, league, season)
     table = league_table(season_sub).to_dict(orient="records")
@@ -415,8 +437,8 @@ def team(req: TeamRequest):
 
 
 @app.get("/api/league")
-def league(league: str = "All", season: str | None = None):
-    return build_league(load_df(), league, season=season)
+def league(league: str = "All", season: str | None = None, as_of: str | None = None):
+    return build_league(load_df(), league, season=season, as_of=as_of)
 
 
 @app.get("/api/matches")
@@ -616,12 +638,18 @@ def build_insights(df) -> dict:
     long["pts"] = np.where(long["gf"] > long["ga"], 3, np.where(long["gf"] == long["ga"], 1, 0))
     crests = crest_map()
     form_rows, attack_rows, defence_rows = [], [], []
+    last5_pts: dict[str, int] = {}
+    last5_gd: dict[str, int] = {}
+    team_league: dict[str, str] = {}
     for team, g in long.groupby("team"):
         last5, last10 = g.tail(5), g.tail(10)
         league_name = str(g.iloc[-1]["league"]) if "league" in g else "Unknown"
         form_rows.append({"team": team, "league": league_name, "crest_url": crests.get(team),
                           "value": int(last5["pts"].sum()),
                           "detail": f"GD {int(last5['gf'].sum() - last5['ga'].sum()):+d} · last 5"})
+        last5_pts[team] = int(last5["pts"].sum())
+        last5_gd[team] = int(last5["gf"].sum() - last5["ga"].sum())
+        team_league[team] = league_name
         if len(last10) >= 8:
             attack_rows.append({"team": team, "league": league_name, "crest_url": crests.get(team),
                                 "value": round(float(last10["gf"].mean()), 2),
@@ -632,7 +660,38 @@ def build_insights(df) -> dict:
     form_rows.sort(key=lambda r: (-r["value"], r["team"]))
     attack_rows.sort(key=lambda r: (-r["value"], r["team"]))
     defence_rows.sort(key=lambda r: (-r["value"], r["team"]))
-    return {"hottest_form": form_rows[:5], "best_attack": attack_rows[:5], "best_defence": defence_rows[:5]}
+    # Momentum risers/fallers: league position vs last-5 form rank divergence
+    risers, fallers = [], []
+    try:
+        from analysis.league_analysis import league_table as _lt
+        crests_i = crest_map()
+        for league_name in sorted(df["league"].astype(str).unique()):
+            if league_name.startswith("UEFA"):
+                continue  # cup league-phase positions aren't comparable to domestic form
+            sub_l = league_subset(df, league_name)
+            season_sub, _lbl = _season_window(sub_l, league_name)
+            table = _lt(season_sub).reset_index(drop=True)
+            if len(table) < 8:
+                continue
+            form_sorted = sorted(table["team"].astype(str),
+                                 key=lambda t: (-last5_pts.get(t, 0), -last5_gd.get(t, 0), t))
+            form_rank = {t: i + 1 for i, t in enumerate(form_sorted)}
+            for idx, row in table.iterrows():
+                team = str(row["team"])
+                diff = (int(idx) + 1) - form_rank.get(team, int(idx) + 1)
+                rec = {"team": team, "league": league_name, "crest_url": crests_i.get(team),
+                       "value": diff,
+                       "detail": f"{'↑' if diff > 0 else '↓'}{abs(diff)} places · {last5_pts.get(team, 0)} pts last 5"}
+                if diff >= 3:
+                    risers.append(rec)
+                elif diff <= -3:
+                    fallers.append(rec)
+        risers.sort(key=lambda r: (-r["value"], r["team"]))
+        fallers.sort(key=lambda r: (r["value"], r["team"]))
+    except Exception:
+        risers, fallers = [], []
+    return {"hottest_form": form_rows[:5], "best_attack": attack_rows[:5], "best_defence": defence_rows[:5],
+            "risers": risers[:5], "fallers": fallers[:5]}
 
 
 @app.get("/api/standings/live")

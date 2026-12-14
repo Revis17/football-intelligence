@@ -33,7 +33,7 @@ check("no negative goals", bool((df["home_goals"] >= 0).all() and (df["away_goal
 ht = df.dropna(subset=["home_ht_goals", "away_ht_goals"]) if "home_ht_goals" in df else df.iloc[0:0]
 viol = int(((ht["home_ht_goals"] > ht["home_goals"]) | (ht["away_ht_goals"] > ht["away_goals"])).sum()) if len(ht) else 0
 check("half-time goals <= full-time goals", viol == 0, f"violations={viol} of {len(ht)} with HT data")
-check("real data provenance", set(real["data_source"].unique()) <= {"openfootball", "football-data.org", "csv_import"},
+check("real data provenance", set(real["data_source"].unique()) <= {"openfootball", "football-data.org", "csv_import", "espn"},
       f"sources={sorted(real['data_source'].unique())}")
 synthetic_ok = bool(df[df["is_synthetic"]]["data_source"].astype(str).str.contains("synthetic", case=False).all()) if df["is_synthetic"].any() else True
 check("synthetic rows flagged with source", synthetic_ok)

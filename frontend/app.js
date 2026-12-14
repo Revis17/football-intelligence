@@ -302,7 +302,8 @@ async function loadLeagueView() {
     $("leagueSeason").value = seasons.includes(cur) ? cur : "";
     seasonParam = $("leagueSeason").value;
   } catch (e) { /* season picker optional */ }
-  if (LIVE_MODE) {
+  const asOf = $("leagueAsOf") ? $("leagueAsOf").value : "";
+  if (LIVE_MODE && !asOf) {
     const season = seasonParam ? seasonParam.replace("/", "-") : "2026-27";
     try {
       const live = await api("/api/standings/live?league=" + encodeURIComponent(league) +
@@ -324,7 +325,8 @@ async function loadLeagueView() {
   }
   $("leagueCards").style.display = "";
   const data = await api("/api/league?league=" + encodeURIComponent(league) +
-    (seasonParam ? "&season=" + encodeURIComponent(seasonParam) : ""));
+    (seasonParam ? "&season=" + encodeURIComponent(seasonParam) : "") +
+    (asOf ? "&as_of=" + encodeURIComponent(asOf) : ""));
   const s = data.summary || {};
   const cards = [
     ["Matches", s.matches ?? "—"], ["Avg home goals", s.avg_home_goals?.toFixed(2) ?? "—"],
@@ -337,8 +339,10 @@ async function loadLeagueView() {
   $("leagueCards").innerHTML = cards.map(([k, v]) =>
     `<div class="card stat" style="margin:0"><div class="stat-label">${k}</div><div class="stat-value">${v}</div></div>`).join("");
   $("leagueStandings").innerHTML = data.table.length ? standingsHTML(data.table, league) : '<div class="muted">No data.</div>';
-  $("leagueSeasonNote").textContent = data.season
-    ? `Standings: ${data.season} (${data.season_matches ?? data.table.length} matches) · summary cards cover all imported seasons. Side bars: indigo = Champions League places, orange = Europa League, teal = Conference League, rose = relegation.` : "";
+  $("leagueSeasonNote").textContent = asOf
+    ? `🕰 Time Machine — standings as of ${asOf} (${data.season || ""})`
+    : (data.season
+      ? `Standings: ${data.season} (${data.season_matches ?? data.table.length} matches) · summary cards cover all imported seasons. Side bars: indigo = Champions League places, orange = Europa League, teal = Conference League, rose = relegation.` : "");
   const lLogo = $("leagueCompLogo");
   if (data.logo_url) { lLogo.src = data.logo_url; lLogo.classList.remove("hidden"); lLogo.onerror = () => lLogo.classList.add("hidden"); }
   else lLogo.classList.add("hidden");
@@ -377,6 +381,9 @@ function renderPredictInto(payload, els) {
     const maxDiff = Math.max(...Object.keys(mc.probs).map(k => Math.abs(mc.probs[k] - p[k])));
     els.mc.innerHTML = `🎲 <b style="color:#E6EAF2">Supercomputer</b> · ${mc.n.toLocaleString()} seeded sims: H ${pct(mc.probs.home)} · D ${pct(mc.probs.draw)} · A ${pct(mc.probs.away)} — ` +
       (maxDiff < 0.04 ? "agrees with the ensemble ✓" : `differs from ensemble by up to ${pct(maxDiff, 0)}`);
+  }
+  if (els.briefing && payload.briefing) {
+    els.briefing.innerHTML = payload.briefing.map(s => `<p style="margin:0 0 7px">${s}</p>`).join("");
   }
   els.factors.innerHTML = `<ul class="factors">${(payload.factors || []).map(f => `<li>${f}</li>`).join("")}</ul>`;
   const o25 = payload.over["2.5"], u25 = payload.under["2.5"];
@@ -469,7 +476,8 @@ async function loadInsights() {
         : '<div class="muted">No data</div>') + `</div>`;
     $("dashInsights").innerHTML =
       `<div class="grid-2">${col("🔥 Hottest form (last 5)", d.hottest_form)}${col("⚽ Best attack (last 10)", d.best_attack)}</div>` +
-      `<div style="margin-top:6px">${col("🧱 Best defence (last 10)", d.best_defence)}</div>`;
+      `<div class="grid-2" style="margin-top:6px">${col("🧱 Best defence (last 10)", d.best_defence)}${col("📈 Momentum risers (form vs table)", d.risers)}</div>` +
+      `<div style="margin-top:6px">${col("📉 Momentum fallers (form vs table)", d.fallers)}</div>`;
   } catch (e) {
     $("dashInsights").innerHTML = '<div class="muted">Insights unavailable.</div>';
   }
@@ -796,13 +804,14 @@ async function init() {
         wrap: $("predResult"), title: $("predTitle"), donut: $("donutWrap"), legend: $("probLegend"),
         reliability: $("predReliability"), chips: $("predChips"),
         factors: $("predFactors"), markets: $("predMarkets"), topScores: $("predTopScores"),
-        odds: $("predOdds"), h2h: $("predH2H"), mc: $("predMC"), dl: $("predDl"),
+        odds: $("predOdds"), h2h: $("predH2H"), mc: $("predMC"), dl: $("predDl"), briefing: $("predBriefing"),
       }), odds ? { odds } : {}).catch(() => {});
   });
 
   $("teamBtn").addEventListener("click", loadTeam);
   $("predDl").addEventListener("click", downloadPredictionCsv);
   $("leagueSeason").addEventListener("change", () => loadLeagueView().catch(console.error));
+  $("leagueAsOf").addEventListener("change", () => loadLeagueView().catch(console.error));
   $("liveBtn").addEventListener("click", () => {
     LIVE_MODE = !LIVE_MODE;
     $("liveBtn").textContent = LIVE_MODE ? "● Live — tap for local data" : "🔴 Live standings";

@@ -313,7 +313,11 @@ function renderPredictInto(payload, els) {
     `<span class="chip">λ home ${payload.lambda_home.toFixed(2)}</span>` +
     `<span class="chip">λ away ${payload.lambda_away.toFixed(2)}</span>` +
     `<span class="chip">Elo diff ${payload.elo_diff >= 0 ? "+" : ""}${Math.round(payload.elo_diff)}</span>` +
-    `<span class="chip">Prior matches H ${payload.n_prior_home} · A ${payload.n_prior_away}</span>`;
+    `<span class="chip">Prior matches H ${payload.n_prior_home} · A ${payload.n_prior_away}</span>` +
+    (payload.context && payload.context.available
+      ? `<span class="chip">Rest ${payload.context.rest_days_home ?? "—"}d / ${payload.context.rest_days_away ?? "—"}d</span>` +
+        `<span class="chip">Last 14d ${payload.context.matches_last_14d_home} / ${payload.context.matches_last_14d_away} games</span>`
+      : "");
   els.factors.innerHTML = `<ul class="factors">${(payload.factors || []).map(f => `<li>${f}</li>`).join("")}</ul>`;
   const o25 = payload.over["2.5"], u25 = payload.under["2.5"];
   els.markets.innerHTML =
@@ -370,9 +374,15 @@ async function loadTeam() {
       ["xG / game", t.xg_avg != null ? t.xg_avg.toFixed(2) : "n/a"],
       ["Rest days", t.rest_days != null ? Math.round(t.rest_days) : "—"],
     ].map(([k, v]) => `<div class="card stat" style="margin:0"><div class="stat-label">${k}</div><div class="stat-value">${v ?? "—"}</div></div>`).join("");
+    const mom = t.momentum || {}, def = (t.defence || {}).overall || {}, att = t.attack || {};
     $("teamSplits").innerHTML =
       `🏠 Home: P${h.played ?? 0} · ${h.w ?? 0}W ${h.d ?? 0}D ${h.l ?? 0}L · GF ${(h.gf_avg ?? 0).toFixed(2)} · GA ${(h.ga_avg ?? 0).toFixed(2)}<br>` +
-      `✈️ Away: P${a.played ?? 0} · ${a.w ?? 0}W ${a.d ?? 0}D ${a.l ?? 0}L · GF ${(a.gf_avg ?? 0).toFixed(2)} · GA ${(a.ga_avg ?? 0).toFixed(2)}`;
+      `✈️ Away: P${a.played ?? 0} · ${a.w ?? 0}W ${a.d ?? 0}D ${a.l ?? 0}L · GF ${(a.gf_avg ?? 0).toFixed(2)} · GA ${(a.ga_avg ?? 0).toFixed(2)}` +
+      `<div style="margin-top:14px;border-top:1px solid rgba(148,163,184,.12);padding-top:12px">` +
+      `<b style="color:#fff">Momentum index: ${mom.index ?? "—"}</b> <span class="muted">(${Object.entries(mom.components || {}).map(([k, c]) => `${k} ${c.value}`).join(" · ") || "insufficient data"})</span><br>` +
+      `<span class="muted">🧱 Clean sheets ${def.clean_sheet_pct != null ? pct(def.clean_sheet_pct, 0) : "—"} · conceded ${def.conceded_per_match ?? "—"}/game` +
+      `${def.opponent_shots_per_match != null ? ` · opp shots ${def.opponent_shots_per_match}/game` : " · opp shots n/a in data"}<br>` +
+      `⚽ Goals ${att.goals_per_match ?? "—"}/game · xG ${att.xg_per_match ?? "n/a"} · conversion ${att.conversion_rate ?? "n/a"} · scored in ${att.scored_in_pct != null ? pct(att.scored_in_pct, 0) : "—"}</span></div>`;
     $("teamResults").innerHTML = (t.recent_results && t.recent_results.length)
       ? t.recent_results.map(r => {
           const [gf, ga] = r.score.split("–").map(Number);

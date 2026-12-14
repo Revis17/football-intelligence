@@ -279,6 +279,17 @@ async function loadDashboard() {
   }
 }
 
+let LIVE_MODE = false;
+function renderExtremes(table) {
+  const byGF = [...table].sort((a, b) => b.GF - a.GF).slice(0, 5);
+  const byGA = [...table].sort((a, b) => a.GA - b.GA).slice(0, 5);
+  const mini = (title, list, key) =>
+    `<div><h3 style="margin-top:18px">${title}</h3>` +
+    list.map(r => `<div class="score-row">${avatar(r.team, "", r.crest_url)}<span>${r.team}</span><b>${r[key]}</b></div>`).join("") + `</div>`;
+  $("leagueExtremes").innerHTML = table.length
+    ? `<div class="grid-2">${mini("⚽ Best attack (goals for)", byGF, "GF")}${mini("🧱 Best defence (fewest conceded)", byGA, "GA")}</div>` : "";
+}
+
 async function loadLeagueView() {
   const league = $("leagueViewSelect").value;
   let seasonParam = $("leagueSeason") ? $("leagueSeason").value : "";
@@ -291,6 +302,27 @@ async function loadLeagueView() {
     $("leagueSeason").value = seasons.includes(cur) ? cur : "";
     seasonParam = $("leagueSeason").value;
   } catch (e) { /* season picker optional */ }
+  if (LIVE_MODE) {
+    const season = seasonParam ? seasonParam.replace("/", "-") : "2026-27";
+    try {
+      const live = await api("/api/standings/live?league=" + encodeURIComponent(league) +
+        "&season=" + encodeURIComponent(season));
+      const rows = (live.rows || []).map(r => ({
+        team: r.team, P: r.P, W: r.W, D: r.D, L: r.L, GF: r.GF, GA: r.GA, GD: r.GD,
+        Pts: r.Pts, form5: r.form5 || "", crest_url: r.crest_url || null,
+      }));
+      $("leagueStandings").innerHTML = rows.length ? standingsHTML(rows, league) : '<div class="muted">No live data.</div>';
+      $("leagueSeasonNote").textContent = `🔴 LIVE ${live.season} standings from Wikipedia · fetched ${live.fetched_at} UTC · editors usually update within hours of matches.`;
+      $("leagueCards").style.display = "none";
+      renderExtremes(rows);
+      return;
+    } catch (err) {
+      toast("Live standings unavailable — showing local data", "err");
+      LIVE_MODE = false;
+      $("liveBtn").textContent = "🔴 Live standings";
+    }
+  }
+  $("leagueCards").style.display = "";
   const data = await api("/api/league?league=" + encodeURIComponent(league) +
     (seasonParam ? "&season=" + encodeURIComponent(seasonParam) : ""));
   const s = data.summary || {};
@@ -310,13 +342,7 @@ async function loadLeagueView() {
   const lLogo = $("leagueCompLogo");
   if (data.logo_url) { lLogo.src = data.logo_url; lLogo.classList.remove("hidden"); lLogo.onerror = () => lLogo.classList.add("hidden"); }
   else lLogo.classList.add("hidden");
-  const byGF = [...data.table].sort((a, b) => b.GF - a.GF).slice(0, 5);
-  const byGA = [...data.table].sort((a, b) => a.GA - b.GA).slice(0, 5);
-  const mini = (title, list, key) =>
-    `<div><h3 style="margin-top:18px">${title}</h3>` +
-    list.map(r => `<div class="score-row">${avatar(r.team, "", r.crest_url)}<span>${r.team}</span><b>${r[key]}</b></div>`).join("") + `</div>`;
-  $("leagueExtremes").innerHTML = data.table.length
-    ? `<div class="grid-2">${mini("⚽ Best attack (goals for)", byGF, "GF")}${mini("🧱 Best defence (fewest conceded)", byGA, "GA")}</div>` : "";
+  renderExtremes(data.table);
 }
 
 function renderPredictInto(payload, els) {
@@ -776,6 +802,11 @@ async function init() {
   $("teamBtn").addEventListener("click", loadTeam);
   $("predDl").addEventListener("click", downloadPredictionCsv);
   $("leagueSeason").addEventListener("change", () => loadLeagueView().catch(console.error));
+  $("liveBtn").addEventListener("click", () => {
+    LIVE_MODE = !LIVE_MODE;
+    $("liveBtn").textContent = LIVE_MODE ? "● Live — tap for local data" : "🔴 Live standings";
+    loadLeagueView().catch(console.error);
+  });
   loadInsights().catch(console.error);
 
   $("scoreBtn").addEventListener("click", () =>

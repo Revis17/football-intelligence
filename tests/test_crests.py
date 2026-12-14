@@ -54,6 +54,21 @@ def test_validate_accepts_svg_crest_without_logo_word():
     assert m.validate_crest("Arsenal FC", "Arsenal F.C.", url) is True
 
 
+def test_live_standings_html_parser():
+    from data_collection.live_standings import _parse_table_html
+    html = """
+    <h2><span id="League_table">League table</span></h2>
+    <table class="wikitable">
+      <tr><th>Pos</th><th>Team</th><th>Pld</th><th>W</th><th>D</th><th>L</th><th>GF</th><th>GA</th><th>GD</th><th>Pts</th></tr>
+      <tr><td>1</td><td><a href="/wiki/Arsenal_F.C.">Arsenal</a></td><td>15</td><td>10</td><td>4</td><td>1</td><td>25</td><td>12</td><td>+13</td><td>34</td></tr>
+      <tr><td>2</td><td>Manchester City</td><td>15</td><td>8</td><td>4</td><td>3</td><td>30</td><td>20</td><td>+10</td><td>28</td></tr>
+    </table>"""
+    rows = _parse_table_html(html)
+    assert rows[0]["team"] == "Arsenal" and rows[0]["Pts"] == 34 and rows[0]["P"] == 15
+    assert rows[0]["GD"] == 13
+    assert rows[1]["team"] == "Manchester City"
+
+
 def test_clean_thumb_url_strips_query():
     m = _load()
     assert m.clean_thumb_url("https://x/y.png?utm_source=z") == "https://x/y.png"

@@ -634,6 +634,32 @@ def build_insights(df) -> dict:
     return {"hottest_form": form_rows[:5], "best_attack": attack_rows[:5], "best_defence": defence_rows[:5]}
 
 
+@app.get("/api/standings/live")
+def standings_live(league: str, season: str = "2026-27"):
+    from data_collection.live_standings import fetch_live_standings, normalize_tokens
+    try:
+        payload = fetch_live_standings(league, season=season)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Live standings fetch failed: {exc}")
+    crests = crest_map()
+    crests_items = [(name, url, normalize_tokens(name)) for name, url in crests.items()]
+    for row in payload["rows"]:
+        url = crests.get(row["team"])
+        if not url:
+            tt = normalize_tokens(row["team"])
+            best, best_score = None, 0.0
+            for cname, curl, ctoks in crests_items:
+                if not tt or not ctoks:
+                    continue
+                score = len(tt & ctoks) / max(1, min(len(tt), len(ctoks)))
+                if score > best_score:
+                    best, best_score = curl, score
+            if best_score >= 0.6:
+                url = best
+        row["crest_url"] = url
+    return payload
+
+
 @app.get("/api/seasons")
 def seasons(league: str = "All"):
     return build_seasons(load_df(), league)

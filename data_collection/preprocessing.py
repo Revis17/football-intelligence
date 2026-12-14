@@ -3,6 +3,11 @@ from __future__ import annotations
 
 import pandas as pd
 
+# Same-club name variants across provider files/seasons -> canonical name.
+# (Discovered by token-skeleton clustering of the imported team names;
+# applied on every import so history stays merged per club.)
+TEAM_ALIASES = {'St. Pauli': 'FC St. Pauli', 'FC Blau Weiß Linz': 'Blau-Weiß Linz', 'Sturm Graz': 'SK Sturm Graz', '1.FC Slovácko': '1. FC Slovácko', 'Slavia Praha': 'SK Slavia Praha', 'Burnley': 'Burnley FC', 'Leeds United': 'Leeds United FC', 'Sunderland AFC': 'Sunderland', 'West Ham United': 'West Ham United FC', 'Wolverhampton Wanderers': 'Wolverhampton Wanderers FC', 'Barcelona': 'FC Barcelona', 'Real Valladolid': 'Real Valladolid CF', 'Sevilla': 'Sevilla FC', 'Villarreal': 'Villarreal CF', 'AS Monaco': 'AS Monaco FC', 'Paris Saint-Germain': 'Paris Saint-Germain FC', 'Bournemouth': 'AFC Bournemouth', 'Arsenal': 'Arsenal FC', 'Aston Villa': 'Aston Villa FC', 'Brentford': 'Brentford FC', 'Brighton & Hove Albion': 'Brighton & Hove Albion FC', 'Crystal Palace': 'Crystal Palace FC', 'Everton': 'Everton FC', 'Fulham': 'Fulham FC', 'Liverpool': 'Liverpool FC', 'Manchester City': 'Manchester City FC', 'Manchester United': 'Manchester United FC', 'Newcastle United': 'Newcastle United FC', 'Nottingham Forest': 'Nottingham Forest FC', 'Tottenham Hotspur': 'Tottenham Hotspur FC', 'Aberdeen': 'Aberdeen FC', 'Celtic': 'Celtic FC', 'Dundee': 'Dundee FC', 'Falkirk': 'Falkirk FC', 'Hibernian': 'Hibernian FC', 'Kilmarnock': 'Kilmarnock FC', 'Motherwell': 'Motherwell FC', 'Rangers': 'Rangers FC', 'St. Mirren': 'St. Mirren FC', 'Crvena Zvezda': 'FK Crvena Zvezda', 'Hellas Verona': 'Hellas Verona FC', 'Pisa': 'Pisa SC', 'Torino': 'Torino FC', 'Lugano': 'FC Lugano', 'Galatasaray SK': 'Galatasaray', 'Shakhtar Donetsk': 'FK Shakhtar Donetsk'}
+
 
 def clean_matches(df: pd.DataFrame) -> pd.DataFrame:
     if df is None or len(df) == 0:
@@ -13,8 +18,8 @@ def clean_matches(df: pd.DataFrame) -> pd.DataFrame:
         d["league"] = d["league"].apply(normalize_league)
     d["date"] = pd.to_datetime(d["date"], errors="coerce")
     d = d.dropna(subset=["date", "home_team", "away_team", "home_goals", "away_goals"])
-    d["home_team"] = d["home_team"].astype(str).str.strip()
-    d["away_team"] = d["away_team"].astype(str).str.strip()
+    d["home_team"] = d["home_team"].astype(str).str.strip().replace(TEAM_ALIASES)
+    d["away_team"] = d["away_team"].astype(str).str.strip().replace(TEAM_ALIASES)
     d = d[d["home_team"].str.lower() != d["away_team"].str.lower()]
     d["home_goals"] = d["home_goals"].astype(int)
     d["away_goals"] = d["away_goals"].astype(int)

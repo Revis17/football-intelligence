@@ -59,6 +59,12 @@ def candidate_titles(name: str) -> list[str]:
     add(raw)
     stripped = re.sub(r"\s+(FC|AFC|CF|SC|SK|FK|BK|F\.C\.|C\.F\.)\.?$", "", raw, flags=re.IGNORECASE).strip()
     add(stripped)
+    # common English-article variants of Italian/German names
+    for src, dst in [("Internazionale", "Inter"), ("Milano", "Milan"), ("München", "Munich"),
+                     ("Monaco", "Monaco"), ("Athletic Club", "Athletic Bilbao")]:
+        if src.lower() in raw.lower():
+            add(re.sub(re.escape(src), dst, raw, flags=re.IGNORECASE))
+            add(re.sub(re.escape(src), dst, stripped, flags=re.IGNORECASE))
     if not re.search(r"F\.?C\.?$", raw):
         add(raw + " F.C.")
     if stripped != raw:
@@ -101,22 +107,31 @@ def validate_crest(team_name: str, canonical_title: str, thumb_url: str | None) 
     is_jpeg_photo = (".jpg" in low or ".jpeg" in low) and not has_logo_word
     if is_jpeg_photo:
         return False
-    if has_logo_word and containment >= 0.5:
+    # filename-token overlap catches name variants (Internazionale->Inter Milan)
+    from urllib.parse import unquote
+    fname_tokens = normalize_tokens(unquote(low.rsplit("/", 1)[-1]))
+    fname_containment = (len(team_tokens & fname_tokens) / max(1, min(len(team_tokens), len(fname_tokens)))
+                         if fname_tokens else 0.0)
+    if has_logo_word and (containment >= 0.5 or fname_containment >= 0.5):
         return True
-    return bool(containment >= 0.75 and jaccard >= 0.5)
+    if containment >= 0.75 and jaccard >= 0.5:
+        return True
+    # Filename itself names the club (e.g. FC_Internazionale_Milano_2021.svg
+    # for canonical title 'Inter Milan'): all team tokens present in filename.
+    return bool(fname_containment >= 0.99 and len(team_tokens & fname_tokens) >= 2)
 
 
 def _fetch_summary(title: str) -> dict | None:
     url = SUMMARY_URL.format(quote(title.replace(" ", "_")))
-    for attempt in range(2):
+    for attempt in range(3):
         try:
             resp = requests.get(url, headers=HEADERS, timeout=30)
         except requests.RequestException:
             return None
         if resp.status_code == 200:
             return resp.json()
-        if resp.status_code in (429, 503) and attempt == 0:
-            time.sleep(3)  # Wikimedia rate-limit backoff, then one retry
+        if resp.status_code in (429, 503) and attempt < 2:
+            time.sleep(8)  # Wikimedia rate-limit backoff, then retry
             continue
         return None
     return None

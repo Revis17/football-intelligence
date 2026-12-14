@@ -73,8 +73,17 @@ def clean_thumb_url(url: str | None) -> str | None:
     return url.split("?")[0]
 
 
+REJECT_WORDS = REJECT_WORDS + ("painting", "view_of", "entrance", "portrait", "artwork", "drawing")
+
+
 def validate_crest(team_name: str, canonical_title: str, thumb_url: str | None) -> bool:
-    """True only if the summary image plausibly IS this team's crest/logo."""
+    """True only if the summary image plausibly IS this team's crest/logo.
+
+    Stricter rules (after an audit found a painting accepted for a
+    single-token team name): a crest/logo/badge/emblem filename word is
+    required, OR very strong title overlap (containment>=0.75 AND
+    jaccard>=0.5). JPEG photos without a logo word are always rejected.
+    """
     url = clean_thumb_url(thumb_url) or ""
     if not url:
         return False
@@ -89,9 +98,12 @@ def validate_crest(team_name: str, canonical_title: str, thumb_url: str | None) 
     containment = len(inter) / max(1, min(len(team_tokens), len(title_tokens)))
     jaccard = len(inter) / max(1, len(team_tokens | title_tokens))
     has_logo_word = any(w in low for w in ACCEPT_WORDS)
-    if containment >= 0.6 and (jaccard >= 0.3 or len(team_tokens) <= 2):
+    is_jpeg_photo = (".jpg" in low or ".jpeg" in low) and not has_logo_word
+    if is_jpeg_photo:
+        return False
+    if has_logo_word and containment >= 0.5:
         return True
-    return bool(has_logo_word and containment >= 0.5)
+    return bool(containment >= 0.75 and jaccard >= 0.5)
 
 
 def _fetch_summary(title: str) -> dict | None:

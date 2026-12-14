@@ -514,8 +514,11 @@ def build_match_center(df, league: str = "All", status: str = "completed", limit
                 "note": "No live provider configured; local data contains completed historical matches only. "
                         "Set FOOTBALL_DATA_API_KEY and sync to populate live fixtures."}
     if status == "upcoming":
+        import datetime as _dt
         from database.db import load_fixtures
         fx = load_fixtures(league=league if league != "All" else None)
+        if len(fx):
+            fx = fx[fx["date"] >= pd.Timestamp(_dt.date.today())]
         played = set()
         if len(df):
             played = {(str(pd.Timestamp(r["date"]).date()), str(r["home_team"]), str(r["away_team"]),

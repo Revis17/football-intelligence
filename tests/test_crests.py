@@ -38,6 +38,22 @@ def test_validate_rejects_wrong_club():
     assert m.validate_crest("Arsenal FC", "Chelsea F.C.", url) is False
 
 
+def test_validate_rejects_painting_for_single_token_team():
+    # regression: 'Arsenal' with a Canaletto painting thumbnail was accepted
+    # by the old lenient rule (title containment on a 1-token name)
+    m = _load()
+    url = ("https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2e/"
+           "View_of_the_entrance_to_the_Arsenal_by_Canaletto%2C_1732.jpg/"
+           "330px-View_of_the_entrance_to_the_Arsenal_by_Canaletto%2C_1732.jpg")
+    assert m.validate_crest("Arsenal", "Arsenal F.C.", url) is False
+
+
+def test_validate_accepts_svg_crest_without_logo_word():
+    m = _load()
+    url = "https://thumb.wikimedia.org/wikipedia/en/thumb/5/53/Arsenal_FC.svg/330px-Arsenal_FC.svg.png"
+    assert m.validate_crest("Arsenal FC", "Arsenal F.C.", url) is True
+
+
 def test_clean_thumb_url_strips_query():
     m = _load()
     assert m.clean_thumb_url("https://x/y.png?utm_source=z") == "https://x/y.png"

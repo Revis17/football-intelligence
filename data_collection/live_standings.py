@@ -120,6 +120,36 @@ def _parse_table_html(html: str) -> list[dict]:
     return out
 
 
+def fetch_espn_standings(key: str, season: str = "2026-27") -> dict | None:
+    """ESPN-first live standings (structured JSON). Returns None on any failure."""
+    from data_collection.espn_client import ESPN_LEAGUES, fetch_standings, parse_standings
+    slug = ESPN_LEAGUES.get(key)
+    if not slug:
+        return None
+    try:
+        year = int(str(season)[:4])
+    except ValueError:
+        return None
+    cache_key = f"espn|{key}|{season}"
+    now = time.time()
+    if cache_key in CACHE and now - CACHE[cache_key][0] < CACHE_TTL:
+        return CACHE[cache_key][1]
+    payload = fetch_standings(slug, year)
+    if not payload:
+        return None
+    rows = parse_standings(payload)
+    if not rows:
+        return None
+    from data_collection.european_leagues import COMPETITIONS as _C
+    result = {
+        "league": _C[key]["name"], "season": season, "source": "ESPN (live)",
+        "article": slug, "fetched_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "rows": [{**r, "crest_url": r.get("crest_url")} for r in rows], "teams": len(rows),
+    }
+    CACHE[cache_key] = (now, result)
+    return result
+
+
 def fetch_live_standings(league: str, season: str = "2026-27") -> dict:
     entry = get_competition(league)
     key = None
@@ -136,7 +166,16 @@ def fetch_live_standings(league: str, season: str = "2026-27") -> dict:
         if v["name"] == display:
             key = k
             break
-    if key is None or key not in ARTICLE_BASE:
+    if key is None:
+        raise ValueError(f"No live standings mapping for league: {league}")
+    # ESPN first (structured, current); Wikipedia fallback below.
+    try:
+        espn_result = fetch_espn_standings(key, season)
+    except Exception:
+        espn_result = None
+    if espn_result:
+        return espn_result
+    if key not in ARTICLE_BASE:
         raise ValueError(f"No live Wikipedia article mapped for league: {league}")
     article = f"{_season_prefix(season)} {ARTICLE_BASE[key]}"
     cache_key = f"{key}|{season}"

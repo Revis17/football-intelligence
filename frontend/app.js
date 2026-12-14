@@ -279,7 +279,7 @@ async function loadDashboard() {
   }
 }
 
-let LIVE_MODE = false;
+let LIVE_MODE = true;
 function renderExtremes(table) {
   const byGF = [...table].sort((a, b) => b.GF - a.GF).slice(0, 5);
   const byGA = [...table].sort((a, b) => a.GA - b.GA).slice(0, 5);
@@ -343,6 +343,10 @@ async function loadLeagueView() {
     ? `🕰 Time Machine — standings as of ${asOf} (${data.season || ""})`
     : (data.season
       ? `Standings: ${data.season} (${data.season_matches ?? data.table.length} matches) · summary cards cover all imported seasons. Side bars: indigo = Champions League places, orange = Europa League, teal = Conference League, rose = relegation.` : "");
+  const _ps = data.table.map(r => r.P);
+  if (_ps.length && Math.max(..._ps) - Math.min(..._ps) > 3) {
+    $("leagueSeasonNote").textContent += " · ⚠ local snapshot incomplete (played counts vary) — use Live (top right) for the current table.";
+  }
   const lLogo = $("leagueCompLogo");
   if (data.logo_url) { lLogo.src = data.logo_url; lLogo.classList.remove("hidden"); lLogo.onerror = () => lLogo.classList.add("hidden"); }
   else lLogo.classList.add("hidden");

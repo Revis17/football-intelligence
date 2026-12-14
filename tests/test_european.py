@@ -173,6 +173,16 @@ Sat Aug 15 2026
     assert str(fx.iloc[0]["date"].date()) == "2026-08-15"
 
 
+def test_clean_matches_canonicalizes_team_aliases():
+    df = pd.DataFrame([{
+        "date": "2026-08-15", "league": "Premier League", "home_team": "Arsenal",
+        "away_team": "Liverpool", "home_goals": 1, "away_goals": 1,
+    }])
+    out = clean_matches(df)
+    assert out.iloc[0]["home_team"] == "Arsenal FC"
+    assert out.iloc[0]["away_team"] == "Liverpool FC"
+
+
 def test_div_to_league_covers_top5():
     for code in ["E0", "SP1", "D1", "I1", "F1"]:
         assert code in DIV_TO_LEAGUE

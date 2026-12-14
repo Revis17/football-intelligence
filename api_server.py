@@ -193,7 +193,8 @@ def build_team(df, league: str, team: str) -> dict:
     summary["league"] = league
     recent = []
     _crests = crest_map()
-    for _, r in series.tail(15).iterrows():
+    _full_team = sub[(sub["home_team"] == team) | (sub["away_team"] == team)].sort_values("date")
+    for _, r in _full_team.iterrows():
         is_home = str(r["home_team"]) == team
         gf_r = int(r["home_goals"] if is_home else r["away_goals"])
         ga_r = int(r["away_goals"] if is_home else r["home_goals"])

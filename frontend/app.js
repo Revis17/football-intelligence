@@ -444,7 +444,8 @@ async function loadTeam() {
       `${def.opponent_shots_per_match != null ? ` · opp shots ${def.opponent_shots_per_match}/game` : " · opp shots n/a in data"}<br>` +
       `⚽ Goals ${att.goals_per_match ?? "—"}/game · xG ${att.xg_per_match ?? "n/a"} · conversion ${att.conversion_rate ?? "n/a"} · scored in ${att.scored_in_pct != null ? pct(att.scored_in_pct, 0) : "—"}</span></div>`;
     $("teamResults").innerHTML = (t.recent_results && t.recent_results.length)
-      ? t.recent_results.map(r => {
+      ? `<div class="muted" style="margin-bottom:8px">${t.recent_results.length} matches in local data (newest last in list → scroll)</div>` +
+        t.recent_results.map(r => {
           const [gf, ga] = r.score.split("–").map(Number);
           const win = r.result === "W";
           return `<div class="score-row">${avatar(r.opponent, "", r.opponent_crest)}<span>${r.venue === "H" ? "vs" : "@"} ${r.opponent} <span class="muted">· ${r.date}</span></span>` +

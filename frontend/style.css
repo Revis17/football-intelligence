@@ -216,6 +216,7 @@ td.num, th.num{text-align:right}
 .lg-cyan{background:var(--cyan)} .lg-rose{background:var(--rose)}
 canvas{width:100%}
 .ev-pos{color:#6EE7B7; font-weight:700} .ev-neg{color:#FDA4AF}
+.results-scroll{max-height:440px; overflow-y:auto; padding-right:4px}
 .comp-logo{height:28px; width:auto; max-width:120px; object-fit:contain; vertical-align:middle}
 .h2h-row{display:flex; align-items:center; gap:11px; padding:8px 0; border-bottom:1px solid rgba(148,163,184,.09); font-size:13.5px}
 .h2h-row:last-child{border-bottom:none}

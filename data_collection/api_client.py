@@ -84,6 +84,35 @@ def fetch_competition(key_or_name: str, season: int | None = None) -> pd.DataFra
     return df
 
 
+def fetch_teams(competition_code: str, season: int | None = None,
+                base_url: str = "https://api.football-data.org/v4") -> list[dict]:
+    """Teams for a competition from football-data.org (includes crest URLs
+    and club colours when the provider supplies them).
+    Returns [] when no API key is configured — crests are never invented."""
+    if base_url.startswith("http://") and "localhost" not in base_url and "127.0.0.1" not in base_url:
+        raise ValueError("Refusing plain-HTTP API base URL (API key would be sent unencrypted). Use https://.")
+    key = os.environ.get("FOOTBALL_DATA_API_KEY", "")
+    if not key:
+        log.warning("FOOTBALL_DATA_API_KEY not set — returning no teams (nothing fabricated).")
+        return []
+    url = f"{base_url}/competitions/{competition_code}/teams"
+    params = {"season": season} if season else {}
+    resp = _get_with_retry(url, headers={"X-Auth-Token": key})
+    payload = resp.json()
+    teams = []
+    for t in payload.get("teams", []):
+        teams.append({
+            "name": t.get("name") or t.get("shortName") or "",
+            "short_name": t.get("shortName") or t.get("tla") or "",
+            "crest_url": t.get("crest") or None,
+            "primary_color": t.get("clubColors") or None,
+            "stadium": t.get("venue") or None,
+            "website": t.get("website") or None,
+            "country": (t.get("area") or {}).get("name"),
+        })
+    return [t for t in teams if t["name"]]
+
+
 def fetch_odds_placeholder() -> dict:
     """Odds require a separate authorised provider + key. Returns guidance
     rather than inventing odds."""

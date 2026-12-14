@@ -58,6 +58,35 @@ def team_names(df) -> list[str]:
 # --------------------------------------------------------------------------
 # payload builders (pure, unit-testable without HTTP)
 # --------------------------------------------------------------------------
+def crest_map() -> dict:
+    """team name -> crest URL (provider-supplied only; empty without a key)."""
+    try:
+        from database.db import team_crest_map
+        return team_crest_map()
+    except Exception:
+        return {}
+
+
+def _season_window(sub, league: str):
+    """Latest-season subset + label (Aug-start leagues; Jan for calendar ones)."""
+    season_sub, season_label = sub, "all imported seasons"
+    if len(sub) >= 20:
+        maxd = pd.Timestamp(sub["date"].max())
+        if league in {"Eliteserien", "Allsvenskan"}:
+            cand = sub[sub["date"] >= pd.Timestamp(maxd.year, 1, 1)]
+            if len(cand) >= 20:
+                return cand, f"latest season (from {maxd.year}-01-01)"
+        start_year = maxd.year if maxd.month >= 8 else maxd.year - 1
+        cand = sub[sub["date"] >= pd.Timestamp(start_year, 8, 1)]
+        if len(cand) >= 20:
+            return cand, f"latest season (from {start_year}-08-01)"
+        if len(cand) > 0:
+            cand365 = sub[sub["date"] >= maxd - pd.Timedelta(days=365)]
+            if len(cand365) > len(cand):
+                return cand365, "last 12 months of imported data"
+    return season_sub, season_label
+
+
 def build_meta(df) -> dict:
     counts = {}
     if len(df) and "league" in df.columns:
@@ -67,6 +96,7 @@ def build_meta(df) -> dict:
         "leagues": sorted(counts),
         "counts": counts,
         "teams": team_names(df),
+        "team_crests": crest_map(),
         "real_matches": int((~df["is_synthetic"]).sum()) if len(df) and "is_synthetic" in df.columns else int(len(df)),
     }
 
@@ -97,6 +127,25 @@ def build_predict(df, league: str, home: str, away: str, odds: dict | None = Non
         "factors": result["factors"],
         "half_time": result["half_time"],
         "odds_analysis": result.get("odds_analysis") or (analyse_odds(result["ensemble"]["probabilities"], odds) if odds else None),
+        "context": _match_context(sub, home, away),
+    }
+
+
+def _match_context(sub, home: str, away: str) -> dict:
+    """Rest days + congestion from the actual fixture list (reference =
+    latest match date in this league subset). Injuries/weather are not in
+    the data and are therefore reported as unavailable, never assumed."""
+    from analysis.form_analysis import rest_days, schedule_congestion
+    if sub is None or len(sub) == 0:
+        return {"available": False}
+    ref = sub["date"].max()
+    return {
+        "available": True, "reference_date": str(pd.Timestamp(ref).date()),
+        "rest_days_home": rest_days(sub, home, ref), "rest_days_away": rest_days(sub, away, ref),
+        "matches_last_14d_home": schedule_congestion(sub, home, ref),
+        "matches_last_14d_away": schedule_congestion(sub, away, ref),
+        "injuries": None, "weather": None,
+        "note": "Rest/congestion computed from imported fixtures; injuries/weather not in data (not used).",
     }
 
 
@@ -119,18 +168,54 @@ def build_team(df, league: str, team: str) -> dict:
     summary["series"] = {"dates": dates, "goals_for": gf, "goals_against": ga}
     summary["league"] = league
     recent = []
+    _crests = crest_map()
     for _, r in series.tail(15).iterrows():
         is_home = str(r["home_team"]) == team
         gf_r = int(r["home_goals"] if is_home else r["away_goals"])
         ga_r = int(r["away_goals"] if is_home else r["home_goals"])
+        _opp = str(r["away_team"] if is_home else r["home_team"])
         recent.append({
             "date": str(pd.Timestamp(r["date"]).date()),
-            "opponent": str(r["away_team"] if is_home else r["home_team"]),
+            "opponent": _opp, "opponent_crest": _crests.get(_opp),
             "venue": "H" if is_home else "A",
             "score": f"{gf_r}–{ga_r}",
             "result": "W" if gf_r > ga_r else ("D" if gf_r == ga_r else "L"),
         })
     summary["recent_results"] = list(reversed(recent))
+    # registry info (provider crest/colors/stadium when available)
+    from database.db import load_teams as _load_teams
+    reg = {}
+    try:
+        tdf = _load_teams()
+        hit = tdf[tdf["name"].astype(str) == team]
+        if len(hit):
+            reg = hit.iloc[0].to_dict()
+    except Exception:
+        reg = {}
+    for field_name in ["crest_url", "country", "stadium", "website", "primary_color", "secondary_color", "short_name"]:
+        summary[field_name] = reg.get(field_name) if reg.get(field_name) not in (None, "") else None
+    if not summary.get("country"):
+        from data_collection.european_leagues import COMPETITIONS as _COMPS
+        for _e in _COMPS.values():
+            if _e["name"] == league:
+                summary["country"] = _e["country"]
+                break
+    # latest-season position / points / W-D-L-GF-GA-GD
+    from analysis.league_analysis import league_table as _lt
+    season_sub, season_label = _season_window(sub, league)
+    stab = _lt(season_sub).reset_index(drop=True)
+    pos_row = stab[stab["team"].astype(str) == team]
+    if len(pos_row):
+        r = pos_row.iloc[0]
+        summary["position"] = int(pos_row.index[0]) + 1
+        summary["points"] = int(r["Pts"])
+        summary["season_stats"] = {k: int(r[k]) for k in ["P", "W", "D", "L", "GF", "GA", "GD"]}
+        summary["season_label"] = season_label
+    # advanced analysis (momentum / defence / attack)
+    from analysis.advanced import attacking_analysis, defensive_analysis, team_momentum
+    summary["momentum"] = team_momentum(sub, team)
+    summary["defence"] = defensive_analysis(sub, team)
+    summary["attack"] = attacking_analysis(sub, team)
     return summary
 
 
@@ -138,32 +223,13 @@ def build_league(df, league: str) -> dict:
     from analysis.form_analysis import recent_form
     from analysis.league_analysis import league_summary, league_table
     sub = league_subset(df, league)
-    # Standings = latest season in the data. European league seasons start
-    # in August; if the Aug-window has <20 matches (tiny snapshot), fall
-    # back to the last 365 days (calendar-year leagues). Summary = all seasons.
-    season_sub, season_label = sub, "all imported seasons"
-    if len(sub) >= 20:
-        maxd = pd.Timestamp(sub["date"].max())
-        if league in {"Eliteserien", "Allsvenskan"}:
-            # calendar-year seasons (Mar-Nov): window from Jan 1 of max year
-            cand = sub[sub["date"] >= pd.Timestamp(maxd.year, 1, 1)]
-            if len(cand) >= 20:
-                season_sub = cand
-                season_label = f"latest season (from {maxd.year}-01-01)"
-        else:
-            start_year = maxd.year if maxd.month >= 8 else maxd.year - 1
-            cand = sub[sub["date"] >= pd.Timestamp(start_year, 8, 1)]
-            if len(cand) >= 20:
-                season_sub = cand
-                season_label = f"latest season (from {start_year}-08-01)"
-            elif len(cand) > 0:
-                cand365 = sub[sub["date"] >= maxd - pd.Timedelta(days=365)]
-                if len(cand365) > len(cand):
-                    season_sub = cand365
-                    season_label = "last 12 months of imported data"
+    # Standings = latest season in the data; summary covers all seasons.
+    season_sub, season_label = _season_window(sub, league)
     table = league_table(season_sub).to_dict(orient="records")
-    for row in table:  # last-5 form per team, for standings display
+    crests = crest_map()
+    for row in table:  # last-5 form + provider crest per team
         row["form5"] = recent_form(sub, str(row["team"]), 5).get("form", "")
+        row["crest_url"] = crests.get(str(row["team"]))
     return {
         "league": league,
         "season": season_label,
@@ -216,6 +282,7 @@ def build_matches(df, league: str = "All", team: str | None = None,
     if team:
         sub = sub[(sub["home_team"].astype(str) == team) | (sub["away_team"].astype(str) == team)]
     total = int(len(sub))
+    _crests = crest_map()
     page = sub.sort_values("date", ascending=False).iloc[offset:offset + limit]
     records = []
     for _, r in page.iterrows():
@@ -226,8 +293,9 @@ def build_matches(df, league: str = "All", team: str | None = None,
             "date": str(pd.Timestamp(r["date"]).date()),
             "league": str(r["league"]) if "league" in r else league,
             "home": str(r["home_team"]), "away": str(r["away_team"]),
+            "home_crest": _crests.get(str(r["home_team"])), "away_crest": _crests.get(str(r["away_team"])),
             "score": f"{int(r['home_goals'])}–{int(r['away_goals'])}",
-            "ht_score": ht,
+            "ht_score": ht, "status": "FT",
         })
     return {"total": total, "offset": offset, "limit": limit, "matches": records}
 
@@ -330,6 +398,193 @@ def match_detail(league: str, date: str, home: str, away: str):
 @app.get("/api/backtest")
 def backtest(league: str = "All", step: int = 5):
     return build_backtest(load_df(), league, step=max(1, min(step, 20)))
+
+
+# --------------------------------------------------------------------------
+# Expansion endpoints: competitions / teams / match centre / Monte Carlo /
+# players / sync
+# --------------------------------------------------------------------------
+def build_competitions(df, country: str | None = None, continent: str | None = None) -> list[dict]:
+    from data_collection.european_leagues import COMPETITIONS
+    from database.db import load_competitions
+    db_rows: dict[str, dict] = {}
+    try:
+        cdf = load_competitions()
+        if len(cdf):
+            db_rows = {str(r["key"]): r for _, r in cdf.iterrows()}
+    except Exception:
+        db_rows = {}
+    out = []
+    for key, e in COMPETITIONS.items():
+        row = db_rows.get(key, {})
+        league_matches = df[df["league"].astype(str) == e["name"]] if len(df) and "league" in df.columns else df.iloc[0:0]
+        teams_set = set()
+        if len(league_matches):
+            teams_set = set(league_matches["home_team"].astype(str)) | set(league_matches["away_team"].astype(str))
+        rec = {
+            "key": key, "name": e["name"], "country": e["country"], "continent": "Europe",
+            "type": "cup" if e["category"] == "europe_cup" else "league",
+            "logo_url": row.get("logo_url") if isinstance(row, dict) else None,
+            "current_season": row.get("current_season") if isinstance(row, dict) else None,
+            "api_code": e.get("api_code"), "div_code": e.get("div_code"),
+            "matches": int(len(league_matches)), "teams": len(teams_set),
+            "category": e["category"],
+        }
+        if country and rec["country"].lower() != country.lower():
+            continue
+        if continent and rec["continent"].lower() != continent.lower():
+            continue
+        out.append(rec)
+    return sorted(out, key=lambda r: (r["country"], r["name"]))
+
+
+def build_all_teams(df, league: str | None = None, country: str | None = None, q: str | None = None) -> list[dict]:
+    from data_collection.providers import LocalDatabaseProvider
+    from database.db import load_teams as _lt
+    derived = {r["name"]: r for r in LocalDatabaseProvider().derived_teams(df)}
+    try:
+        tdf = _lt()
+        for _, r in tdf.iterrows():
+            name = str(r["name"])
+            if name in derived:
+                for f in ["short_name", "country", "league", "crest_url", "primary_color", "stadium", "website"]:
+                    if r.get(f) not in (None, ""):
+                        derived[name][f] = r[f]
+    except Exception:
+        pass
+    played: dict[str, int] = {}
+    if len(df):
+        for t, c in df["home_team"].value_counts().items():
+            played[str(t)] = played.get(str(t), 0) + int(c)
+        for t, c in df["away_team"].value_counts().items():
+            played[str(t)] = played.get(str(t), 0) + int(c)
+    out = []
+    for name, rec in derived.items():
+        item = {**rec, "played": played.get(name, 0)}
+        if league and item.get("league") != league:
+            continue
+        if country and str(item.get("country") or "").lower() != country.lower():
+            continue
+        if q and q.lower() not in name.lower():
+            continue
+        out.append(item)
+    return sorted(out, key=lambda r: (str(r.get("country") or ""), str(r.get("league") or ""), r["name"]))
+
+
+def build_match_center(df, league: str = "All", status: str = "completed", limit: int = 30) -> dict:
+    if status in ("live", "upcoming"):
+        return {"status_filter": status, "total": 0, "matches": [],
+                "note": "No live/upcoming provider configured; local data contains completed historical matches only. "
+                        "Set FOOTBALL_DATA_API_KEY and sync to populate upcoming fixtures."}
+    res = build_matches(df, league, None, limit=limit)
+    return {"status_filter": status, "total": res["total"], "matches": res["matches"]}
+
+
+def build_montecarlo(df, league: str, home: str, away: str, n: int = 100_000, seed: int = 42) -> dict:
+    from models.monte_carlo import simulate
+    from models.xg_model import estimate_lambdas_xg
+    sub = league_subset(df, league)
+    if home not in team_names(sub) or away not in team_names(sub):
+        raise ValueError(f"Teams not found in league '{league}': {home} / {away}")
+    est = estimate_lambdas_xg(sub, home, away)
+    result = simulate(est["lambda_home"], est["lambda_away"], n=n, seed=seed)
+    result.update({"home": home, "away": away, "league": league})
+    return result
+
+
+def build_players(league: str | None = None, team: str | None = None) -> dict:
+    from database.db import connect as _connect, init_db as _init
+    _init()
+    with _connect() as conn:
+        rows = conn.execute("SELECT * FROM players ORDER BY team_name, name").fetchall()
+    players = [dict(r) for r in rows]
+    if league:
+        players = [p for p in players if str(p.get("league") or "") == league]
+    if team:
+        players = [p for p in players if str(p.get("team_name") or "") == team]
+    return {
+        "available": len(players) > 0, "players": players,
+        "note": ("Player data present in local database." if players else
+                 "No player provider configured (openfootball results contain no player data; "
+                 "football-data.org team endpoint has no player stats). Stats are never invented — "
+                 "sync from a licensed player-data provider to populate this page."),
+    }
+
+
+def build_sync_status(df) -> dict:
+    from data_collection.providers import all_providers_health
+    from database.db import load_last_sync
+    coverage = []
+    for comp in build_competitions(df):
+        coverage.append({"name": comp["name"], "country": comp["country"],
+                         "matches": comp["matches"], "teams": comp["teams"],
+                         "has_logo": bool(comp.get("logo_url"))})
+    return {
+        "last_sync": load_last_sync(),
+        "providers": all_providers_health(),
+        "coverage": coverage,
+        "logos": {"with_crest": sum(1 for c in coverage if c["teams"] and c["has_logo"]),
+                  "note": "Competition/team crests appear only when a provider (API key) supplies them; otherwise monogram avatars are shown."},
+    }
+
+
+@app.get("/api/competitions")
+def competitions(country: str | None = None, continent: str | None = None):
+    return {"competitions": build_competitions(load_df(), country, continent)}
+
+
+@app.get("/api/all-teams")
+def all_teams(league: str | None = None, country: str | None = None, q: str | None = None):
+    return {"teams": build_all_teams(load_df(), league, country, q)}
+
+
+@app.get("/api/match-center")
+def match_center(league: str = "All", status: str = "completed", limit: int = 30):
+    return build_match_center(load_df(), league, status, limit=max(1, min(limit, 200)))
+
+
+class MonteCarloRequest(BaseModel):
+    league: str = "All"
+    home: str
+    away: str
+    n: int = 100_000
+    seed: int = 42
+
+
+@app.post("/api/montecarlo")
+def montecarlo(req: MonteCarloRequest):
+    try:
+        return build_montecarlo(load_df(), req.league, req.home, req.away, n=req.n, seed=req.seed)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+@app.get("/api/players")
+def players(league: str | None = None, team: str | None = None):
+    return build_players(league, team)
+
+
+@app.get("/api/sync/status")
+def sync_status():
+    return build_sync_status(load_df())
+
+
+class SyncRequest(BaseModel):
+    source: str = "local"
+    competition: str = "ucl"
+
+
+@app.post("/api/sync")
+def run_sync(req: SyncRequest):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("sync_data", ROOT / "scripts" / "sync_data.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    try:
+        details = mod.sync_local() if req.source == "local" else mod.sync_api(req.competition)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"sync failed: {exc}")
+    return {"status": "done", "source": req.source, "details": details}
 
 
 # static assets (logo) then the premium frontend at /

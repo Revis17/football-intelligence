@@ -9,7 +9,59 @@ CREATE TABLE IF NOT EXISTS leagues (
 );
 CREATE TABLE IF NOT EXISTS teams (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    name TEXT NOT NULL UNIQUE
+    name TEXT NOT NULL UNIQUE,
+    short_name TEXT,
+    country TEXT,
+    league TEXT,
+    crest_url TEXT,
+    crest_source TEXT,
+    primary_color TEXT,
+    secondary_color TEXT,
+    stadium TEXT,
+    website TEXT,
+    updated_at TEXT
+);
+CREATE TABLE IF NOT EXISTS competitions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    key TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    country TEXT,
+    continent TEXT,
+    type TEXT,
+    logo_url TEXT,
+    logo_source TEXT,
+    current_season TEXT,
+    api_code TEXT,
+    div_code TEXT,
+    updated_at TEXT
+);
+CREATE TABLE IF NOT EXISTS sync_runs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    started_at TEXT NOT NULL DEFAULT (datetime('now')),
+    finished_at TEXT,
+    source TEXT,
+    status TEXT,
+    details_json TEXT
+);
+CREATE TABLE IF NOT EXISTS players (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    team_name TEXT,
+    league TEXT,
+    position TEXT,
+    nationality TEXT,
+    age INTEGER,
+    photo_url TEXT,
+    appearances INTEGER,
+    goals INTEGER,
+    assists INTEGER,
+    minutes_played INTEGER,
+    yellow_cards INTEGER,
+    red_cards INTEGER,
+    injury_status TEXT,
+    data_source TEXT,
+    updated_at TEXT,
+    UNIQUE(name, team_name)
 );
 CREATE TABLE IF NOT EXISTS matches (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

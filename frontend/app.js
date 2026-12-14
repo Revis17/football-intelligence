@@ -45,13 +45,14 @@ const AVATAR_GRADS = [
   "linear-gradient(135deg,#059669,#34D399)", "linear-gradient(135deg,#2563EB,#60A5FA)",
   "linear-gradient(135deg,#9333EA,#C084FC)", "linear-gradient(135deg,#0D9488,#2DD4BF)",
 ];
-function avatar(name, cls = "") {
+function avatar(name, cls = "", crestUrl = null) {
   const words = String(name).split(/\s+/).filter(w => !/^(fc|afc|cf|sc|sk|fk|if|bk)$/i.test(w));
   const initials = ((words[0] || "?")[0] + (words[1] ? words[1][0] : "")).toUpperCase();
   let hash = 0;
   for (const ch of String(name)) hash += ch.charCodeAt(0);
   const bg = AVATAR_GRADS[hash % AVATAR_GRADS.length];
-  return `<span class="avatar ${cls}" style="background:${bg}">${initials}</span>`;
+  const img = crestUrl ? `<img class="crest" src="${crestUrl}" alt="" loading="lazy" onerror="this.remove()"/>` : "";
+  return `<span class="badge-wrap avatar ${cls}" style="background:${bg}">${initials}${img}</span>`;
 }
 function formPills(s, small = false) {
   return [...(s || "")].map(ch =>
@@ -111,7 +112,7 @@ function standingsHTML(table, leagueName) {
   const rows = table.map((r, i) => {
     const gd = r.GD >= 0 ? "+" + r.GD : r.GD;
     return `<div class="stand-row">${zoneCls(i) ? `<span class="zone ${zoneCls(i)}"></span>` : ""}` +
-      `<span class="stand-pos">${i + 1}</span>${avatar(r.team)}` +
+      `<span class="stand-pos">${i + 1}</span>${avatar(r.team, "", r.crest_url)}` +
       `<span class="stand-team"><span>${r.team}</span></span>` +
       `<span class="num">${r.P}</span><span class="num stand-hide-m">${r.W}</span><span class="num stand-hide-m">${r.D}</span>` +
       `<span class="num stand-hide-m">${r.L}</span><span class="num stand-hide-m">${r.GF}</span><span class="num stand-hide-m">${r.GA}</span>` +
@@ -240,7 +241,11 @@ const VIEW_TITLES = {
   predictor: ["Match Predictor", "Ensemble probabilities for your fixture."],
   team: ["Team Analysis", "Form, splits and efficiency."],
   league: ["Standings", "Latest-season tables across Europe."],
-  matches: ["Matches & Results", "Browse every match — tap for full detail."],
+  matches: ["Match Center", "Completed, live and upcoming — tap a match for full detail."],
+  teamsall: ["All Teams", "Every club in the database — tap a team for its profile."],
+  montecarlo: ["Monte Carlo Lab", "Seeded simulation of your fixture."],
+  players: ["Player Statistics", "Only shown when a player provider supplies verified data."],
+  api: ["API & Sync", "Providers, coverage and synchronization."],
   scores: ["Correct Score Explorer", "Full scoreline probability grid."],
   goals: ["Goals Probability", "Totals, over/under and BTTS."],
   models: ["Model Performance", "Chronological out-of-sample backtest."],
@@ -289,7 +294,7 @@ async function loadLeagueView() {
   const byGA = [...data.table].sort((a, b) => a.GA - b.GA).slice(0, 5);
   const mini = (title, list, key) =>
     `<div><h3 style="margin-top:18px">${title}</h3>` +
-    list.map(r => `<div class="score-row">${avatar(r.team)}<span>${r.team}</span><b>${r[key]}</b></div>`).join("") + `</div>`;
+    list.map(r => `<div class="score-row">${avatar(r.team, "", r.crest_url)}<span>${r.team}</span><b>${r[key]}</b></div>`).join("") + `</div>`;
   $("leagueExtremes").innerHTML = data.table.length
     ? `<div class="grid-2">${mini("⚽ Best attack (goals for)", byGF, "GF")}${mini("🧱 Best defence (fewest conceded)", byGA, "GA")}</div>` : "";
 }
@@ -354,7 +359,7 @@ async function loadTeam() {
     const t = await post("/api/team", { league, team });
     const f5 = t.form5 || {}, h = t.home || {}, a = t.away || {};
     $("teamHero").innerHTML =
-      `<div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">${avatar(team, "avatar-lg")}` +
+      `<div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">${avatar(team, "avatar-lg", t.crest_url)}` +
       `<div><div style="font-size:24px;font-weight:800;letter-spacing:-.02em">${team}</div>` +
       `<div class="muted">${league} · Elo ${t.elo ? Math.round(t.elo) : "—"} · played ${t.played ?? "—"}</div></div>` +
       `<div style="margin-left:auto;text-align:right"><div class="muted" style="font-size:11px;font-weight:700;letter-spacing:.08em">LAST 5</div>` +
@@ -372,7 +377,7 @@ async function loadTeam() {
       ? t.recent_results.map(r => {
           const [gf, ga] = r.score.split("–").map(Number);
           const win = r.result === "W";
-          return `<div class="score-row">${avatar(r.opponent)}<span>${r.venue === "H" ? "vs" : "@"} ${r.opponent} <span class="muted">· ${r.date}</span></span>` +
+          return `<div class="score-row">${avatar(r.opponent, "", r.opponent_crest)}<span>${r.venue === "H" ? "vs" : "@"} ${r.opponent} <span class="muted">· ${r.date}</span></span>` +
             `<b>${r.score}</b><span class="fp ${win ? "" : ""} fp-${r.result}">${r.result}</span></div>`;
         }).join("")
       : '<div class="muted">No recent matches.</div>';
@@ -397,25 +402,58 @@ function renderMatches(search) {
     return `<div class="match-card" data-idx="${MATCHES_CACHE.indexOf(m)}">
       <div class="match-date">${day}<br/>${mon}</div>
       <div class="match-teams">
-        <div class="match-team ${hg < ag ? "loser" : ""}">${avatar(m.home)}<span>${m.home}</span><span class="score">${hg}</span></div>
-        <div class="match-team ${ag < hg ? "loser" : ""}">${avatar(m.away)}<span>${m.away}</span><span class="score">${ag}</span></div>
+        <div class="match-team ${hg < ag ? "loser" : ""}">${avatar(m.home, "", m.home_crest)}<span>${m.home}</span><span class="score">${hg}</span></div>
+        <div class="match-team ${ag < hg ? "loser" : ""}">${avatar(m.away, "", m.away_crest)}<span>${m.away}</span><span class="score">${ag}</span></div>
       </div>
-      <span class="match-league">${m.league}${m.ht_score ? " · HT " + m.ht_score : ""}</span>
+      <div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end">
+        <span class="match-league">${m.league}${m.ht_score ? " · HT " + m.ht_score : ""}</span>
+        <button class="btn-primary predict-mini" data-predict-idx="${MATCHES_CACHE.indexOf(m)}">Predict</button>
+      </div>
     </div>`;
   }).join("");
 }
+let MATCH_STATUS = "completed";
 async function loadMatches() {
   const league = $("matchesLeague").value;
   const team = $("matchesTeam").value || null;
   const btn = $("matchesBtn"); setLoading(btn, "Loading…");
   try {
-    const data = await api("/api/matches?league=" + encodeURIComponent(league) +
-      (team ? "&team=" + encodeURIComponent(team) : "") + "&limit=150");
+    const data = await api("/api/match-center?league=" + encodeURIComponent(league) +
+      "&status=" + encodeURIComponent(MATCH_STATUS) + "&limit=150");
     MATCHES_CACHE = data.matches || [];
-    $("matchesCount").textContent = `${data.total.toLocaleString()} matches — showing ${MATCHES_CACHE.length} newest. Tap a match for details.`;
+    $("matchesCount").textContent = data.note
+      ? data.note
+      : `${data.total.toLocaleString()} matches — showing ${MATCHES_CACHE.length} newest. Tap a match for details.`;
     renderMatches($("matchesSearch").value);
+    if (team) {
+      // match-center is league-wide; filter client-side by team when set
+      if (MATCH_STATUS === "completed") {
+        MATCHES_CACHE = MATCHES_CACHE.filter(m => m.home === team || m.away === team);
+        renderMatches($("matchesSearch").value);
+      }
+    }
   } catch (err) { setError($("matchesWrap"), err); }
   finally { clearLoading(btn); }
+}
+async function goPredict(league, home, away) {
+  showView("predictor");
+  $("predLeague").value = league;
+  await fillTeams(league, $("predHome"), home);
+  await fillTeams(league, $("predAway"), away);
+  $("predHome").value = home;
+  $("predAway").value = away;
+  $("predBtn").click();
+}
+async function openTeamProfile(name, leagueHint) {
+  let league = leagueHint;
+  if (!league) {
+    const data = await api("/api/matches?team=" + encodeURIComponent(name) + "&limit=1");
+    league = (data.matches && data.matches[0] && data.matches[0].league) || $("teamLeague").value;
+  }
+  $("teamLeague").value = league;
+  await fillTeams(league, $("teamSelect"), name);
+  showView("team");
+  loadTeam();
 }
 function ctxHTML(title, ctx, venueLabel) {
   const f5 = (ctx.form5 || {}), s = ctx.venue_split || {};
@@ -481,12 +519,7 @@ function renderPalette() {
 async function selectTeamFromPalette(name) {
   closePalette();
   try {
-    const data = await api("/api/matches?team=" + encodeURIComponent(name) + "&limit=1");
-    const league = (data.matches && data.matches[0] && data.matches[0].league) || $("teamLeague").value;
-    $("teamLeague").value = league;
-    await fillTeams(league, $("teamSelect"), name);
-    showView("team");
-    loadTeam();
+    await openTeamProfile(name);
   } catch (e) { toast("Team not found: " + name, "err"); }
 }
 function openPalette() {
@@ -496,6 +529,105 @@ function openPalette() {
   setTimeout(() => $("paletteInput").focus(), 30);
 }
 function closePalette() { $("palette").classList.add("hidden"); }
+
+/* ---------------- all teams / monte carlo / players / sync ---------------- */
+async function loadAllTeams() {
+  const league = $("teamsLeague").value || null;
+  const country = $("teamsCountry").value || null;
+  const q = $("teamsSearch").value.trim() || null;
+  const params = new URLSearchParams();
+  if (league) params.set("league", league);
+  if (country) params.set("country", country);
+  if (q) params.set("q", q);
+  try {
+    const data = await api("/api/all-teams?" + params.toString());
+    const teams = data.teams || [];
+    if ($("teamsCountry").options.length <= 1 && teams.length) {
+      const countries = [...new Set(teams.map(t => t.country).filter(Boolean))].sort();
+      $("teamsCountry").innerHTML = '<option value="">All countries</option>' +
+        countries.map(c => `<option>${c}</option>`).join("");
+    }
+    $("teamsCount").textContent = teams.length ? `${teams.length} teams` : "";
+    $("teamsGrid").innerHTML = teams.length ? teams.map(t =>
+      `<div class="team-card" data-team="${encodeURIComponent(t.name)}" data-league="${encodeURIComponent(t.league || "")}">
+         ${avatar(t.name, "avatar-lg", t.crest_url)}
+         <div class="tc-name">${t.name}</div>
+         <div class="tc-meta">${t.league || "—"}<br/>${t.country || "—"} · ${t.played ?? 0} matches in data${t.stadium ? "<br/>🏟 " + t.stadium : ""}</div>
+       </div>`).join("")
+      : '<div class="muted">No teams match these filters.</div>';
+  } catch (err) { setError($("teamsGrid"), err); }
+}
+
+async function loadMonteCarlo() {
+  const btn = $("mcBtn"); setLoading(btn, "Simulating…");
+  try {
+    const payload = await post("/api/montecarlo", {
+      league: $("mcLeague").value, home: $("mcHome").value, away: $("mcAway").value,
+      n: parseInt($("mcN").value, 10), seed: parseInt($("mcSeed").value || "42", 10),
+    });
+    $("mcTitle").textContent = `${payload.home} vs ${payload.away}`;
+    const segs = renderDonut($("mcDonut"), payload.probs);
+    $("mcLegend").innerHTML = segs.map(s =>
+      `<div class="legend-row"><span class="legend-dot" style="background:${s.color}"></span>${s.label}<b>${pct(payload.probs[s.key])}</b></div>`).join("");
+    const q = payload.total_goals_quantiles || {};
+    $("mcChips").innerHTML =
+      `<span class="chip">${payload.n.toLocaleString()} simulations</span>` +
+      `<span class="chip">seed ${payload.seed}</span>` +
+      `<span class="chip">λ ${payload.lambda_home.toFixed(2)} – ${payload.lambda_away.toFixed(2)}</span>` +
+      `<span class="chip">Goals p10 ${q.p10} · median ${q.median} · p90 ${q.p90}</span>`;
+    $("mcTop").innerHTML = (payload.top_scorelines || []).slice(0, 8).map(([h, a, pr], i) =>
+      `<div class="score-row"><span class="rank">${i + 1}</span><span>${h} – ${a}</span><b>${pct(pr, 2)}</b></div>`).join("");
+    const dist = payload.total_goals_distribution || {};
+    $("mcTotals").innerHTML = Object.keys(dist).sort((a, b) => a - b)
+      .map(k => barRow(`${k} goals`, dist[k], "pb-home", pct(dist[k]))).join("");
+    animateBars($("mcTotals"));
+    $("mcResult").classList.remove("hidden");
+    toast(`Monte Carlo done: ${payload.n.toLocaleString()} simulations (seed ${payload.seed})`);
+  } catch (err) {
+    $("mcResult").classList.remove("hidden");
+    setError($("mcTop"), err);
+  } finally { clearLoading(btn); }
+}
+
+async function loadPlayers() {
+  try {
+    const data = await api("/api/players");
+    $("playersStatus").textContent = data.note || "";
+    if (data.available && data.players.length) {
+      $("playersWrap").innerHTML = tableHTML(data.players, [
+        { key: "name", label: "Player" }, { key: "team_name", label: "Team" },
+        { key: "position", label: "Pos" }, { key: "nationality", label: "Nat" },
+        { key: "age", label: "Age", num: true }, { key: "appearances", label: "App", num: true },
+        { key: "goals", label: "Goals", num: true }, { key: "assists", label: "Assists", num: true },
+        { key: "minutes_played", label: "Minutes", num: true },
+      ]);
+    } else {
+      $("playersWrap").innerHTML = `<div class="muted">No player records in the local database yet. Player statistics appear here automatically only when a licensed player-data provider supplies them — they are never invented.</div>`;
+    }
+  } catch (err) { setError($("playersStatus"), err); }
+}
+
+async function loadSync() {
+  try {
+    const s = await api("/api/sync/status");
+    $("providerCards").innerHTML = (s.providers || []).map(p =>
+      `<div class="prov-card"><span class="prov-dot ${p.available ? "prov-ok" : "prov-off"}"></span>
+       <div><div style="font-weight:700">${p.name}</div>
+       <div class="muted">${p.detail}</div>
+       <div class="muted">${(p.capabilities || []).map(c => `<span class="chip" style="margin:4px 4px 0 0;padding:3px 10px">${c}</span>`).join("")}</div></div></div>`).join("");
+    const ls = s.last_sync;
+    $("syncLastInfo").textContent = ls
+      ? `Last sync: ${ls.source} · ${ls.status} · ${ls.finished_at || ls.started_at}`
+      : "No sync run yet this session/database.";
+    $("syncCoverage").innerHTML = (s.coverage && s.coverage.length)
+      ? tableHTML(s.coverage, [
+          { key: "name", label: "Competition" }, { key: "country", label: "Country" },
+          { key: "matches", label: "Matches", num: true }, { key: "teams", label: "Teams", num: true },
+          { key: "has_logo", label: "Logo", fmt: (v) => v ? "✓" : "—" },
+        ])
+      : '<div class="muted">No coverage data.</div>';
+  } catch (err) { setError($("providerCards"), err); }
+}
 
 /* ---------------- init ---------------- */
 async function init() {
@@ -515,6 +647,8 @@ async function init() {
   $("statHeroNote").textContent = `${META.leagues.length} European competitions · ${META.teams.length} clubs tracked`;
 
   document.querySelectorAll(".league-select").forEach(sel => fillLeagues(sel));
+  $("teamsLeague").insertAdjacentHTML("afterbegin", '<option value="">All leagues</option>');
+  $("teamsLeague").value = "";
 
   wireCascade($("dashLeague"), [[$("dashTeam"), true]], () => loadDashboard().catch(console.error));
   wireCascade($("predLeague"), [[$("predHome"), false], [$("predAway"), false]]);
@@ -524,6 +658,8 @@ async function init() {
   wireCascade($("scoreLeague"), [[$("scoreHome"), false], [$("scoreAway"), false]]);
   wireCascade($("goalsLeague"), [[$("goalsHome"), false], [$("goalsAway"), false]]);
   wireCascade($("modelLeague"), []);
+  wireCascade($("mcLeague"), [[$("mcHome"), false], [$("mcAway"), false]]);
+  wireCascade($("teamsLeague"), [], () => loadAllTeams().catch(console.error));
 
   for (const sel of document.querySelectorAll(".league-select")) {
     sel.dispatchEvent(new Event("change"));
@@ -594,10 +730,57 @@ async function init() {
     const card = e.target.closest(".match-card");
     if (!card) return;
     const m = MATCHES_CACHE[+card.dataset.idx];
-    if (m) openMatchDetail(m).catch(err => setError($("matchDetail"), err));
+    if (!m) return;
+    if (e.target.closest(".predict-mini")) {
+      goPredict(m.league, m.home, m.away).catch(err => toast(err.message || "Predict failed", "err"));
+      return;
+    }
+    openMatchDetail(m).catch(err => setError($("matchDetail"), err));
+  });
+  document.querySelectorAll("#matchStatusSeg .seg-btn").forEach(b =>
+    b.addEventListener("click", () => {
+      document.querySelectorAll("#matchStatusSeg .seg-btn").forEach(x => x.classList.remove("active"));
+      b.classList.add("active");
+      MATCH_STATUS = b.dataset.status;
+      loadMatches().catch(console.error);
+    }));
+
+  // all teams
+  $("teamsBtn").addEventListener("click", loadAllTeams);
+  $("teamsCountry").addEventListener("change", loadAllTeams);
+  $("teamsSearch").addEventListener("input", loadAllTeams);
+  $("teamsGrid").addEventListener("click", (e) => {
+    const card = e.target.closest(".team-card");
+    if (!card) return;
+    const name = decodeURIComponent(card.dataset.team);
+    const league = decodeURIComponent(card.dataset.league || "");
+    openTeamProfile(name, league || undefined).catch(err => toast(err.message || "Team not found", "err"));
+  });
+
+  // monte carlo
+  $("mcBtn").addEventListener("click", loadMonteCarlo);
+
+  // sync button
+  $("syncBtn").addEventListener("click", async () => {
+    const btn = $("syncBtn"); setLoading(btn, "Syncing…");
+    try {
+      const r = await post("/api/sync", { source: $("syncSource").value, competition: $("syncComp").value || "ucl" });
+      toast("Sync finished: " + r.source);
+      await loadSync();
+    } catch (err) { toast(err.message || "Sync failed", "err"); }
+    finally { clearLoading(btn); }
   });
 
   $("modelBtn").addEventListener("click", loadModels);
+
+  // initial loads for expansion views
+  loadPlayers().catch(console.error);
+  loadSync().catch(console.error);
+  try {
+    const comps = await api("/api/competitions");
+    const apiComps = (comps.competitions || []).filter(c => c.api_code);
+    $("syncComp").innerHTML = apiComps.map(c => `<option value="${c.key}">${c.name}</option>`).join("");
+  } catch (e) { /* syncComp stays empty; API fetch needs key anyway */ }
 
   // command palette
   $("paletteBtn").addEventListener("click", openPalette);

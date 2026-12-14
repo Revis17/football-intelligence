@@ -24,10 +24,14 @@
       <button data-view="predictor" class="nav-item">Predictor</button>
       <button data-view="team" class="nav-item">Teams</button>
       <button data-view="league" class="nav-item">Standings</button>
-      <button data-view="matches" class="nav-item">Matches</button>
+      <button data-view="matches" class="nav-item">Match Center</button>
+      <button data-view="teamsall" class="nav-item">All Teams</button>
       <button data-view="scores" class="nav-item">Correct Score</button>
       <button data-view="goals" class="nav-item">Goals</button>
+      <button data-view="montecarlo" class="nav-item">Monte Carlo</button>
+      <button data-view="players" class="nav-item">Players</button>
       <button data-view="models" class="nav-item">Models</button>
+      <button data-view="api" class="nav-item">API &amp; Sync</button>
       <button data-view="data" class="nav-item">Data</button>
     </nav>
     <div class="top-actions">
@@ -153,7 +157,12 @@
     <!-- MATCHES -->
     <section class="view" id="view-matches">
       <div class="card">
-        <div class="card-head"><h3>All matches &amp; results</h3><span class="hint">Tap any match for full details</span></div>
+        <div class="card-head"><h3>Match Center</h3><span class="hint">Tap a match for full details · Predict runs the engine on it</span></div>
+        <div class="seg-row" id="matchStatusSeg">
+          <button class="seg-btn active" data-status="completed">Completed</button>
+          <button class="seg-btn" data-status="live">Live</button>
+          <button class="seg-btn" data-status="upcoming">Upcoming</button>
+        </div>
         <div class="controls">
           <label>League<select class="select league-select" id="matchesLeague"></select></label>
           <label>Team<select class="select team-select" id="matchesTeam"></select></label>
@@ -166,6 +175,82 @@
       <div class="card hidden" id="matchDetailCard" style="margin-top:18px">
         <h3>Match detail</h3>
         <div id="matchDetail"></div>
+      </div>
+    </section>
+
+    <!-- ALL TEAMS -->
+    <section class="view" id="view-teamsall">
+      <div class="card">
+        <div class="card-head"><h3>All Teams</h3><span class="hint" id="teamsCount"></span></div>
+        <div class="controls">
+          <label>League<select class="select league-select" id="teamsLeague"></select></label>
+          <label>Country<select class="select" id="teamsCountry"><option value="">All countries</option></select></label>
+          <label>Search<input type="search" class="select" id="teamsSearch" placeholder="club name…" /></label>
+          <button class="btn-primary" id="teamsBtn">Load teams</button>
+        </div>
+      </div>
+      <div class="team-grid" id="teamsGrid"><div class="skel" style="height:120px"></div></div>
+    </section>
+
+    <!-- MONTE CARLO -->
+    <section class="view" id="view-montecarlo">
+      <div class="card">
+        <div class="card-head"><h3>Monte Carlo Lab</h3><span class="hint">Seeded Poisson simulation — reproducible</span></div>
+        <div class="controls">
+          <label>League<select class="select league-select" id="mcLeague"></select></label>
+          <label>Home team<select class="select team-select" id="mcHome"></select></label>
+          <label>Away team<select class="select team-select" id="mcAway"></select></label>
+          <label>Simulations<select class="select" id="mcN">
+            <option value="1000">1,000</option><option value="10000">10,000</option>
+            <option value="50000">50,000</option><option value="100000" selected>100,000</option>
+          </select></label>
+          <label>Seed<input type="number" class="select odds-input" id="mcSeed" value="42" /></label>
+          <button class="btn-primary" id="mcBtn">Simulate</button>
+        </div>
+      </div>
+      <div id="mcResult" class="hidden">
+        <div class="grid-2">
+          <div class="card">
+            <h3 id="mcTitle">—</h3>
+            <div class="donut-wrap"><div class="donut-box" id="mcDonut"></div><div class="legend-rows" id="mcLegend"></div></div>
+            <div id="mcChips" class="chip-row"></div>
+          </div>
+          <div class="card"><h3>Most frequent scorelines</h3><div id="mcTop"></div></div>
+        </div>
+        <div class="card"><h3>Total goals distribution</h3><div id="mcTotals"></div></div>
+      </div>
+    </section>
+
+    <!-- PLAYERS -->
+    <section class="view" id="view-players">
+      <div class="card">
+        <h3>Player Statistics</h3>
+        <div id="playersStatus" class="muted">Loading…</div>
+        <div id="playersWrap" class="table-wrap" style="margin-top:12px"></div>
+      </div>
+    </section>
+
+    <!-- API & SYNC -->
+    <section class="view" id="view-api">
+      <div class="card">
+        <div class="card-head"><h3>Data providers</h3><span class="hint">Coverage &amp; health</span></div>
+        <div id="providerCards"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>Synchronization</h3><span class="hint" id="syncLastInfo"></span></div>
+        <div class="controls">
+          <label>Source<select class="select" id="syncSource">
+            <option value="local">Local rebuild (teams &amp; competitions from imported matches)</option>
+            <option value="api">football-data.org API (needs key in .env)</option>
+          </select></label>
+          <label>Competition (API)<select class="select" id="syncComp"></select></label>
+          <button class="btn-primary" id="syncBtn">Run sync</button>
+        </div>
+        <div class="muted" style="margin-top:10px">Scheduled sync: <code>python scripts/sync_data.py --source api --competition ucl --schedule-minutes 1440</code> (daily) or your OS scheduler.</div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>Coverage by competition</h3></div>
+        <div id="syncCoverage" class="table-wrap">Loading…</div>
       </div>
     </section>
 

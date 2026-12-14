@@ -61,6 +61,37 @@ def test_league_table_has_form_and_team_has_recent_results(larger_df):
     assert set(team["recent_results"][0]) >= {"date", "opponent", "venue", "score", "result"}
 
 
+def test_montecarlo_seeded_reproducible_and_sums(larger_df):
+    teams = sorted(set(larger_df["home_team"]) | set(larger_df["away_team"]))
+    a = api_server.build_montecarlo(larger_df, "Synthetic Test League", teams[0], teams[1], n=5000, seed=7)
+    b = api_server.build_montecarlo(larger_df, "Synthetic Test League", teams[0], teams[1], n=5000, seed=7)
+    assert a["probs"] == b["probs"]
+    assert abs(sum(a["probs"].values()) - 1.0) < 1e-9
+    assert a["top_scorelines"]
+
+
+def test_competitions_and_all_teams_shapes(larger_df):
+    comps = api_server.build_competitions(larger_df, country="England")
+    assert any(c["key"] == "premier_league" for c in comps)
+    assert all(c["country"] == "England" for c in comps)
+    teams = api_server.build_all_teams(larger_df, league="Synthetic Test League")
+    assert len(teams) == 8
+    assert all(t["crest_url"] is None for t in teams)  # no provider crests invented
+
+
+def test_team_advanced_analysis_fields(larger_df):
+    from analysis.advanced import attacking_analysis, defensive_analysis, team_momentum
+    team = sorted(set(larger_df["home_team"]))[0]
+    mom = team_momentum(larger_df, team)
+    assert mom["index"] is not None and 0 <= mom["index"] <= 100
+    assert "form" in mom["components"]
+    att = attacking_analysis(larger_df, team)
+    assert att["goals_per_match"] > 0
+    assert att["xg_per_match"] is None  # no xG columns in fixture -> None, never imputed
+    dfn = defensive_analysis(larger_df, team)
+    assert 0.0 <= dfn["overall"]["clean_sheet_pct"] <= 1.0
+
+
 def test_http_health_meta_and_frontend():
     from fastapi.testclient import TestClient
     client = TestClient(api_server.app, raise_server_exceptions=False)

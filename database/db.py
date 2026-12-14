@@ -34,10 +34,27 @@ def connect(db_path: str | Path | None = None) -> sqlite3.Connection:
     return conn
 
 
+# Columns added after first release; ensured on existing DBs via ALTER TABLE.
+TEAM_EXTRA_COLUMNS = {
+    "short_name": "TEXT", "country": "TEXT", "league": "TEXT",
+    "crest_url": "TEXT", "crest_source": "TEXT",
+    "primary_color": "TEXT", "secondary_color": "TEXT",
+    "stadium": "TEXT", "website": "TEXT", "updated_at": "TEXT",
+}
+
+
+def ensure_columns(conn: sqlite3.Connection) -> None:
+    existing = {row[1] for row in conn.execute("PRAGMA table_info(teams)").fetchall()}
+    for col, decl in TEAM_EXTRA_COLUMNS.items():
+        if col not in existing:
+            conn.execute(f"ALTER TABLE teams ADD COLUMN {col} {decl}")
+
+
 def init_db(db_path: str | Path | None = None) -> Path:
     path = Path(db_path) if db_path else DEFAULT_DB
     with connect(path) as conn:
         conn.executescript(SCHEMA)
+        ensure_columns(conn)
         conn.commit()
     log.info("Database initialised at %s", path)
     return path
@@ -132,3 +149,121 @@ def load_evaluations(db_path: str | Path | None = None) -> pd.DataFrame:
     init_db(db_path)
     with connect(db_path) as conn:
         return pd.read_sql_query("SELECT * FROM model_evaluations ORDER BY id", conn)
+
+
+# --------------------------------------------------------------------------
+# Teams / competitions registry (logos come from providers only; the UI
+# falls back to a monogram avatar when crest_url is empty — never a fake crest)
+# --------------------------------------------------------------------------
+TEAM_COLUMNS = ["name", "short_name", "country", "league", "crest_url", "crest_source",
+                "primary_color", "secondary_color", "stadium", "website"]
+
+
+def upsert_teams(records: list[dict], db_path: str | Path | None = None) -> dict:
+    """Insert/update teams by unique name. Existing non-empty fields are
+    only overwritten by non-empty new values (provider data wins, local
+    derivations never erase a real crest/website)."""
+    init_db(db_path)
+    inserted = updated = 0
+    with connect(db_path) as conn:
+        for rec in records:
+            name = str(rec.get("name", "")).strip()
+            if not name:
+                continue
+            existing = conn.execute("SELECT * FROM teams WHERE name=?", (name,)).fetchone()
+            values = {c: _clean(rec.get(c)) for c in TEAM_COLUMNS[1:]}
+            if existing is None:
+                cols = ["name"] + TEAM_COLUMNS[1:] + ["updated_at"]
+                vals = [name] + [values[c] for c in TEAM_COLUMNS[1:]] + [pd.Timestamp.now().isoformat(timespec="seconds")]
+                conn.execute(f"INSERT INTO teams ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})", vals)
+                inserted += 1
+            else:
+                sets, vals = [], []
+                for c in TEAM_COLUMNS[1:]:
+                    if values[c] is not None and values[c] != "":
+                        sets.append(f"{c}=?"); vals.append(values[c])
+                if sets:
+                    sets.append("updated_at=?"); vals.append(pd.Timestamp.now().isoformat(timespec="seconds"))
+                    vals.append(name)
+                    conn.execute(f"UPDATE teams SET {', '.join(sets)} WHERE name=?", vals)
+                    updated += 1
+        conn.commit()
+    return {"inserted": inserted, "updated": updated}
+
+
+def load_teams(db_path: str | Path | None = None) -> pd.DataFrame:
+    init_db(db_path)
+    with connect(db_path) as conn:
+        return pd.read_sql_query("SELECT * FROM teams ORDER BY league, name", conn)
+
+
+def team_crest_map(db_path: str | Path | None = None) -> dict[str, str]:
+    df = load_teams(db_path)
+    if not len(df) or "crest_url" not in df.columns:
+        return {}
+    return {str(r["name"]): str(r["crest_url"]) for _, r in df.iterrows()
+            if r.get("crest_url") and str(r["crest_url"]).strip()}
+
+
+COMPETITION_COLUMNS = ["key", "name", "country", "continent", "type", "logo_url",
+                       "logo_source", "current_season", "api_code", "div_code"]
+
+
+def upsert_competitions(records: list[dict], db_path: str | Path | None = None) -> dict:
+    init_db(db_path)
+    inserted = updated = 0
+    with connect(db_path) as conn:
+        for rec in records:
+            key = str(rec.get("key", "")).strip()
+            if not key:
+                continue
+            existing = conn.execute("SELECT id FROM competitions WHERE key=?", (key,)).fetchone()
+            vals = [_clean(rec.get(c)) for c in COMPETITION_COLUMNS]
+            if existing is None:
+                cols = COMPETITION_COLUMNS + ["updated_at"]
+                conn.execute(f"INSERT INTO competitions ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})",
+                             vals + [pd.Timestamp.now().isoformat(timespec="seconds")])
+                inserted += 1
+            else:
+                sets = [f"{c}=?" for c in COMPETITION_COLUMNS[1:] if rec.get(c) not in (None, "")]
+                params = [rec[c] for c in COMPETITION_COLUMNS[1:] if rec.get(c) not in (None, "")]
+                if sets:
+                    sets.append("updated_at=?"); params.append(pd.Timestamp.now().isoformat(timespec="seconds"))
+                    params.append(key)
+                    conn.execute(f"UPDATE competitions SET {', '.join(sets)} WHERE key=?", params)
+                    updated += 1
+        conn.commit()
+    return {"inserted": inserted, "updated": updated}
+
+
+def load_competitions(db_path: str | Path | None = None) -> pd.DataFrame:
+    init_db(db_path)
+    with connect(db_path) as conn:
+        return pd.read_sql_query("SELECT * FROM competitions ORDER BY country, name", conn)
+
+
+def save_sync_run(source: str, status: str, details: dict,
+                  db_path: str | Path | None = None) -> int:
+    import json as _json
+    init_db(db_path)
+    with connect(db_path) as conn:
+        cur = conn.execute(
+            "INSERT INTO sync_runs (finished_at, source, status, details_json) VALUES (datetime('now'),?,?,?)",
+            (source, status, _json.dumps(details, default=str)))
+        conn.commit()
+        return int(cur.lastrowid)
+
+
+def load_last_sync(db_path: str | Path | None = None) -> dict | None:
+    import json as _json
+    init_db(db_path)
+    with connect(db_path) as conn:
+        row = conn.execute("SELECT * FROM sync_runs ORDER BY id DESC LIMIT 1").fetchone()
+    if row is None:
+        return None
+    out = dict(row)
+    try:
+        out["details"] = _json.loads(out.pop("details_json") or "{}")
+    except Exception:
+        out["details"] = {}
+    return out

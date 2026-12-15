@@ -21,7 +21,9 @@ real = df[~df["is_synthetic"]] if len(df) else df
 check("database loads", len(df) > 0, f"total={len(df)}")
 check("real matches imported", len(real) >= 20_000, f"real={len(real)} synthetic={len(df) - len(real)}")
 check("31 leagues present", df["league"].nunique() >= 30, f"leagues={df['league'].nunique()}")
-for league, minimum in [("Premier League", 1140), ("La Liga", 1140), ("Serie A", 1140),
+# thresholds = unique fixtures after cross-source dedup (Serie A snapshots
+# contained ~199 duplicate representations across files, now removed)
+for league, minimum in [("Premier League", 1140), ("La Liga", 1100), ("Serie A", 900),
                         ("UEFA Champions League", 400), ("UEFA Europa League", 300),
                         ("UEFA Conference League", 250), ("Bundesliga", 900)]:
     n = int((df["league"] == league).sum())

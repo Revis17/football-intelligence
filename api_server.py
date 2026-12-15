@@ -704,9 +704,11 @@ def standings_live(league: str, season: str = "2026-27"):
     crests = crest_map()
     crests_items = [(name, url, normalize_tokens(name)) for name, url in crests.items()]
     for row in payload["rows"]:
-        url = crests.get(row["team"])
+        _tname = row.get("team") or row.get("name") or ""
+        row.setdefault("team", _tname)
+        url = crests.get(_tname) or row.get("crest_url")
         if not url:
-            tt = normalize_tokens(row["team"])
+            tt = normalize_tokens(_tname)
             best, best_score = None, 0.0
             for cname, curl, ctoks in crests_items:
                 if not tt or not ctoks:

@@ -85,6 +85,7 @@ def parse_standings(payload: dict) -> list[dict]:
         logos = team.get("logos") or []
         rows.append({
             "team_id": str(team.get("id") or ""),
+            "team": team.get("displayName") or team.get("name") or "",
             "name": team.get("displayName") or team.get("name") or "",
             "short_name": team.get("shortDisplayName") or team.get("abbreviation") or "",
             "crest_url": (logos[0].get("href") if logos else None),

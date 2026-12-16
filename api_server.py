@@ -798,5 +798,7 @@ app.mount("/", StaticFiles(directory=str(ROOT / "frontend"), html=True), name="f
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host=os.environ.get("HOST", "127.0.0.1"),
-                port=int(os.environ.get("PORT", "8600")))
+    # Cloud hosts inject PORT and require binding 0.0.0.0; locally we stay
+    # on 127.0.0.1 unless HOST is set explicitly (safe default).
+    _host = os.environ.get("HOST") or ("0.0.0.0" if os.environ.get("PORT") else "127.0.0.1")
+    uvicorn.run(app, host=_host, port=int(os.environ.get("PORT", "8600")))

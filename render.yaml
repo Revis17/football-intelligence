@@ -1,0 +1,18 @@
+# Render Blueprint — one-click deploy of the premium web app (free plan).
+# In Render: New + → Blueprint → connect this repo → Apply.
+# The build step imports the public-domain historical results and syncs
+# current-season ESPN data into the image's SQLite database.
+services:
+  - type: web
+    name: football-intelligence
+    env: python
+    plan: free
+    region: frankfurt
+    buildCommand: "pip install -r requirements.txt && python scripts/import_openfootball.py && python scripts/sync_espn.py && python scripts/sync_data.py"
+    startCommand: "uvicorn api_server:app --host 0.0.0.0 --port $PORT"
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: FOOTBALL_DATA_API_KEY
+        sync: false  # optional: paste a free football-data.org key in the dashboard

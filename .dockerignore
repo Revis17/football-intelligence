@@ -1,0 +1,16 @@
+.git
+dist
+build
+**/__pycache__
+.pytest_cache
+.venv
+node_modules
+mobile/node_modules
+mobile/android/app/build
+mobile/ios/App/build
+data/database/*.db
+data/database/backups
+*.apk
+.env
+.env.*
+!.env.example

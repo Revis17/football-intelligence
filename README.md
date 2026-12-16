@@ -24,6 +24,12 @@ app auto-loads `data/raw/sample_synthetic_matches.csv` into SQLite and shows a
 warning banner, because that data is **synthetic demo data only** (fictional
 teams, simulated results, `is_synthetic=true` on every row).
 
+## Hosting on the web
+
+Free one-click Render blueprint (`render.yaml`), Docker image (`Dockerfile`),
+Streamlit Community Cloud (classic UI), or a €5 VPS with automatic HTTPS via
+`deploy/setup_vps.sh` — step-by-step for every path in **[HOSTING.md](HOSTING.md)**.
+
 ## Platforms: PC · Android · iOS · GitHub
 
 One service, every device — full guide in **[PLATFORMS.md](PLATFORMS.md)**.

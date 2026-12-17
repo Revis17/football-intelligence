@@ -24,6 +24,19 @@ python3 -m venv .venv
 pip install --upgrade pip
 pip install -r requirements.txt
 
+# secrets file (never committed): API token + optional provider key placeholder
+ENV_FILE="$APP_DIR/.env"
+if [ ! -f "$ENV_FILE" ]; then
+  TOKEN="$(openssl rand -hex 24)"
+  cat > "$ENV_FILE" <<EOF
+API_TOKEN=$TOKEN
+FOOTBALL_DATA_API_KEY=
+EOF
+  chmod 600 "$ENV_FILE"
+  echo "Generated API_TOKEN in $ENV_FILE (chmod 600). Use it in the X-API-Token header for sync/monte-carlo/backtest calls."
+  echo "Add your free football-data.org key to FOOTBALL_DATA_API_KEY in that file (optional)."
+fi
+
 echo "Importing historical data (a few minutes)..."
 python scripts/import_openfootball.py
 python scripts/sync_espn.py || true
@@ -39,6 +52,7 @@ After=network.target
 WorkingDirectory=/opt/football-intelligence
 Environment=PORT=8600
 Environment=HOST=127.0.0.1
+EnvironmentFile=-/opt/football-intelligence/.env
 ExecStart=/opt/football-intelligence/.venv/bin/uvicorn api_server:app --host 127.0.0.1 --port 8600
 Restart=always
 RestartSec=3

@@ -60,6 +60,39 @@ On your own machine you can additionally run: right-click the folder →
   credential or a newly vulnerable dependency fails the build visibly.
   Run the same scan locally anytime: `python scripts/check_secrets.py`.
 
+## Deploying publicly — checklist (what YOU need)
+The app has **no user accounts, passwords, or personal data** — predictions only.
+To put it online safely you need:
+
+1. **A host account with 2FA enabled** (GitHub + Render/VPS provider) — this is
+   your most important account; enable two-factor authentication on both.
+2. **HTTPS everywhere** — Render gives you an `*.onrender.com` HTTPS URL for free;
+   on a VPS the setup script's Caddy block terminates TLS automatically when you
+   give it a domain. Never send API keys over plain HTTP (the API client refuses
+   non-HTTPS bases, and HSTS is emitted on HTTPS responses).
+3. **Secrets only in the host's secret settings** — `FOOTBALL_DATA_API_KEY`
+   (optional) and a **random `API_TOKEN`** you generate yourself. Never commit
+   them, never paste them in chat/issues. `API_TOKEN` guards the expensive
+   endpoints (sync, Monte Carlo, backtest): the web UI prompts for it once on
+   first use and keeps it in that browser's local storage only.
+   `python -c "import secrets; print(secrets.token_hex(24))"` makes a good one.
+4. **Keep the app bound privately** — locally it binds 127.0.0.1; on a VPS the
+   systemd service binds 127.0.0.1 behind Caddy (only 80/443 public, firewall on).
+   On Render/container hosts bind 0.0.0.0 only behind the platform's TLS proxy.
+5. **Backups** — copy `data/database/football.db` somewhere safe regularly
+   (the weekly GitHub sync workflow also uploads a snapshot artifact).
+6. **Updates** — CI runs `pip-audit` + secret scans on every push; if it goes red
+   on a dependency advisory, upgrade that package (`pip install -U <pkg>`), update
+   the floor in `requirements.txt`, and redeploy.
+7. **If a key ever leaks:** revoke/regenerate it immediately in the host/provider
+   dashboard (GitHub tokens: Settings → Developer settings; football-data.org key:
+   your account page), then redeploy. History rewriting is rarely needed since
+   keys must never be committed in the first place (CI secret-scan enforces this).
+
+Pre-built protections in the app: security headers (CSP, nosniff, frame-deny,
+HSTS on HTTPS), localhost default bind, 10 MB upload cap, XSRF on,
+telemetry off, HTTPS-only API client, no accounts/PII collected.
+
 ## Reporting a problem
 Open a GitHub issue on the repository. Please do not post API keys or tokens
 in issues.

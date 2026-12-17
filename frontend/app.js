@@ -9,7 +9,20 @@ let META = null;
 let MATCHES_CACHE = [];
 
 async function api(path, options) {
-  const res = await fetch(path, options);
+  const attempt = async () => {
+    const opts = { ...(options || {}) };
+    const tok = localStorage.getItem("fi_api_token");
+    if (tok) opts.headers = { ...(opts.headers || {}), "X-API-Token": tok };
+    return fetch(path, opts);
+  };
+  let res = await attempt();
+  if (res.status === 401) {
+    const tok = prompt("This deployment requires an API token (X-API-Token). Enter it (stored only in this browser):");
+    if (tok) {
+      localStorage.setItem("fi_api_token", tok.trim());
+      res = await attempt();
+    }
+  }
   if (!res.ok) {
     let msg = "HTTP " + res.status;
     try { msg = (await res.json()).detail || msg; } catch (e) { /* keep status */ }

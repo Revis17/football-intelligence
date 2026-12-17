@@ -16,3 +16,5 @@ services:
         value: 3.12.7
       - key: FOOTBALL_DATA_API_KEY
         sync: false  # optional: paste a free football-data.org key in the dashboard
+      - key: API_TOKEN
+        sync: false  # recommended: random secret protecting sync/monte-carlo/backtest endpoints

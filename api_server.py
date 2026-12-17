@@ -17,11 +17,39 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 import numpy as np  # noqa: E402
-from fastapi import FastAPI, HTTPException  # noqa: E402
+from fastapi import Depends, FastAPI, Header, HTTPException  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
 
 app = FastAPI(title="Football Intelligence API")
+
+
+@app.middleware("http")
+async def security_headers(request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; img-src 'self' https: data:; "
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+        "font-src 'self' https://fonts.gstatic.com; script-src 'self'; "
+        "connect-src 'self'; frame-ancestors 'none'")
+    proto = request.headers.get("x-forwarded-proto", request.url.scheme)
+    if proto == "https":
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    return response
+
+
+def require_token(x_api_token: str | None = Header(default=None)) -> None:
+    """Optional shared-secret guard for expensive/mutating endpoints.
+
+    Active only when API_TOKEN env var is set on the host (recommended for
+    any public deployment). Locally (unset) the app stays open for ease.
+    """
+    expected = os.environ.get("API_TOKEN", "")
+    if expected and x_api_token != expected:
+        raise HTTPException(status_code=401, detail="Missing or invalid API token")
 
 
 # --------------------------------------------------------------------------
@@ -456,7 +484,7 @@ def match_detail(league: str, date: str, home: str, away: str):
 
 
 @app.get("/api/backtest")
-def backtest(league: str = "All", step: int = 5):
+def backtest(league: str = "All", step: int = 5, _guard=Depends(require_token)):
     return build_backtest(load_df(), league, step=max(1, min(step, 20)))
 
 
@@ -756,7 +784,7 @@ class MonteCarloRequest(BaseModel):
 
 
 @app.post("/api/montecarlo")
-def montecarlo(req: MonteCarloRequest):
+def montecarlo(req: MonteCarloRequest, _guard=Depends(require_token)):
     try:
         return build_montecarlo(load_df(), req.league, req.home, req.away, n=req.n, seed=req.seed)
     except ValueError as exc:
@@ -779,7 +807,7 @@ class SyncRequest(BaseModel):
 
 
 @app.post("/api/sync")
-def run_sync(req: SyncRequest):
+def run_sync(req: SyncRequest, _guard=Depends(require_token)):
     import importlib.util
     spec = importlib.util.spec_from_file_location("sync_data", ROOT / "scripts" / "sync_data.py")
     mod = importlib.util.module_from_spec(spec)

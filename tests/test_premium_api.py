@@ -112,6 +112,22 @@ def test_time_machine_and_briefing_and_risers(larger_df):
     assert "risers" in insights and "fallers" in insights
 
 
+def test_security_headers_and_token_guard(monkeypatch):
+    from fastapi.testclient import TestClient
+    client = TestClient(api_server.app, raise_server_exceptions=False)
+    r = client.get("/api/health")
+    assert r.headers.get("x-content-type-options") == "nosniff"
+    assert "frame-ancestors 'none'" in r.headers.get("content-security-policy", "")
+    # without API_TOKEN set, protected endpoint is open (local mode)
+    monkeypatch.setenv("API_TOKEN", "test-secret-token")
+    teams = client.get("/api/meta").json()["teams"]
+    body = {"league": "All", "home": teams[0], "away": teams[1], "n": 1000, "seed": 1}
+    denied = client.post("/api/montecarlo", json=body)
+    assert denied.status_code == 401
+    allowed = client.post("/api/montecarlo", json=body, headers={"X-API-Token": "test-secret-token"})
+    assert allowed.status_code == 200
+
+
 def test_http_health_meta_and_frontend():
     from fastapi.testclient import TestClient
     client = TestClient(api_server.app, raise_server_exceptions=False)

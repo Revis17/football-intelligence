@@ -93,6 +93,19 @@ Pre-built protections in the app: security headers (CSP, nosniff, frame-deny,
 HSTS on HTTPS), localhost default bind, 10 MB upload cap, XSRF on,
 telemetry off, HTTPS-only API client, no accounts/PII collected.
 
+## How the website is protected (threat → control)
+| Threat | Control in place |
+|---|---|
+| Clickjacking / frame embedding | `X-Frame-Options: DENY` + CSP `frame-ancestors 'none'` |
+| MIME sniffing / content injection | `X-Content-Type-Options: nosniff`, CSP `default-src 'self'` |
+| XSS via data feeds | All server-data interpolations HTML-escaped in the frontend; CSP blocks inline scripts |
+| Accidental data exposure on LAN | Binds 127.0.0.1 locally; public deploys sit behind the host's HTTPS proxy (HSTS emitted on HTTPS) |
+| Brute-force / abuse of expensive endpoints | Per-IP rate limiting (general 120/min; Monte Carlo/backtest/sync/payments 15/min → HTTP 429) + optional `API_TOKEN` shared-secret guard on those endpoints |
+| Leaked API keys | Keys only in host secret settings (never git — CI secret-scan blocks commits), HTTPS-only API client, CI `pip-audit` gates dependency updates |
+| Oversized/malformed uploads | 10 MB upload cap, validated CSV parsing, parameterized SQL everywhere |
+| Data loss | Local SQLite backups (`python scripts/backup_db.py`), weekly GitHub sync workflow uploads a DB snapshot artifact |
+| Vulnerability disclosure | `/.well-known/security.txt` → GitHub issues (see below) |
+
 ## Reporting a problem
 Open a GitHub issue on the repository. Please do not post API keys or tokens
 in issues.

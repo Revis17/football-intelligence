@@ -22,6 +22,16 @@ def test_scanner_detects_planted_secrets():
     assert len(findings) == 2
 
 
+def test_rate_limiter_window():
+    import api_server
+    rl = api_server.RateLimiter({"general": (3, 60.0), "expensive": (2, 60.0)})
+    assert rl.allow("1.2.3.4", "expensive", now=100.0)
+    assert rl.allow("1.2.3.4", "expensive", now=101.0)
+    assert not rl.allow("1.2.3.4", "expensive", now=102.0)  # bucket full
+    assert rl.allow("9.9.9.9", "expensive", now=102.0)      # other IP unaffected
+    assert rl.allow("1.2.3.4", "expensive", now=161.0)      # window expired
+
+
 def test_scanner_quiet_on_clean_code():
     m = _load()
     text = 'api_key = os.environ.get("FOOTBALL_DATA_API_KEY", "")\nprint("ok")\n'

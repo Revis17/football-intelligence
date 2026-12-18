@@ -10,6 +10,9 @@ from __future__ import annotations
 
 import os
 import sys
+import threading
+import time
+from collections import deque
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -24,8 +27,42 @@ from pydantic import BaseModel  # noqa: E402
 app = FastAPI(title="Football Intelligence API")
 
 
+class RateLimiter:
+    """Simple per-key sliding-window limiter (in-memory, thread-safe)."""
+
+    def __init__(self, limits: dict[str, tuple[int, float]]):
+        self.limits = limits
+        self._hits: dict[str, deque] = {}
+        self._lock = threading.Lock()
+
+    def allow(self, key: str, bucket: str, now: float | None = None) -> bool:
+        limit, window = self.limits[bucket]
+        ts = time.monotonic() if now is None else now
+        with self._lock:
+            dq = self._hits.setdefault(key, deque())
+            while dq and ts - dq[0] >= window:
+                dq.popleft()
+            if len(dq) >= limit:
+                return False
+            dq.append(ts)
+            return True
+
+
+# general API traffic vs expensive compute (monte-carlo/backtest/sync/payments)
+rate_limiter = RateLimiter({"general": (120, 60.0), "expensive": (15, 60.0)})
+EXPENSIVE_PREFIXES = ("/api/montecarlo", "/api/backtest", "/api/sync", "/api/payments")
+
+
 @app.middleware("http")
 async def security_headers(request, call_next):
+    if request.url.path.startswith("/api/"):
+        from fastapi.responses import JSONResponse
+        bucket = "expensive" if request.url.path.startswith(EXPENSIVE_PREFIXES) else "general"
+        client_ip = request.headers.get("x-forwarded-for", request.client.host if request.client else "unknown")
+        if not rate_limiter.allow(f"{bucket}:{client_ip}", bucket):
+            return JSONResponse(status_code=429,
+                                content={"detail": "Too many requests — please slow down and retry shortly."},
+                                headers={"Retry-After": "60"})
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"

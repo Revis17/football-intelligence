@@ -5,6 +5,9 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
 const pct = (p, d = 1) => (p * 100).toFixed(d) + "%";
+/* Escape server/provider strings before innerHTML interpolation (XSS guard). */
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 let META = null;
 let MATCHES_CACHE = [];
 
@@ -29,9 +32,10 @@ function renderSponsors() {
       el.innerHTML = `<div class="ad-label" style="text-align:center;margin-bottom:6px">Sponsored</div>` +
         `<ins class="adsbygoogle" style="display:block" data-ad-client="${SPONSOR_CONFIG.adsenseClient}" data-ad-slot="${cfg}" data-ad-format="auto" data-full-width-responsive="true"></ins>`;
     } else if (cfg && cfg.brand) {
+      const safeUrl = cfg.url && /^https?:\/\//i.test(cfg.url) ? esc(cfg.url) : null;
       el.innerHTML = `<div class="ad-box"><div class="ad-label">Sponsored</div>
-        <div class="ad-title">${cfg.brand}</div>
-        <div class="ad-sub">${cfg.text || ""} ${cfg.url ? `<a href="${cfg.url}" target="_blank" rel="noopener sponsored">Visit sponsor →</a>` : ""}</div></div>`;
+        <div class="ad-title">${esc(cfg.brand)}</div>
+        <div class="ad-sub">${esc(cfg.text || "")} ${safeUrl ? `<a href="${safeUrl}" target="_blank" rel="noopener sponsored">Visit sponsor →</a>` : ""}</div></div>`;
     } else {
       el.innerHTML = house;
     }
@@ -80,7 +84,7 @@ function toast(msg, kind = "ok") {
   setTimeout(() => el.remove(), 3600);
 }
 function setError(container, err) {
-  container.innerHTML = `<div class="error-box">⚠ ${err.message || err}</div>`;
+  container.innerHTML = `<div class="error-box">⚠ ${esc(err.message || err)}</div>`;
 }
 function setLoading(btn, text) {
   if (btn) { btn.disabled = true; btn.dataset.orig = btn.textContent; btn.textContent = text; }
@@ -102,8 +106,8 @@ function avatar(name, cls = "", crestUrl = null) {
   let hash = 0;
   for (const ch of String(name)) hash += ch.charCodeAt(0);
   const bg = AVATAR_GRADS[hash % AVATAR_GRADS.length];
-  const img = crestUrl ? `<img class="crest" src="${crestUrl}" alt="" loading="lazy" onerror="this.remove()"/>` : "";
-  return `<span class="badge-wrap avatar ${cls}" style="background:${bg}">${initials}${img}</span>`;
+  const img = crestUrl ? `<img class="crest" src="${esc(crestUrl)}" alt="" loading="lazy" onerror="this.remove()"/>` : "";
+  return `<span class="badge-wrap avatar ${cls}" style="background:${bg}">${esc(initials)}${img}</span>`;
 }
 function crestOf(name) {
   return (META && META.team_crests && META.team_crests[name]) || null;
@@ -116,14 +120,14 @@ function formPills(s, small = false) {
 /* ---------------- selects ---------------- */
 function fillLeagues(selectEl, preferred) {
   const leagues = META.leagues || [];
-  selectEl.innerHTML = leagues.map(l => `<option>${l}</option>`).join("");
+  selectEl.innerHTML = leagues.map(l => `<option>${esc(l)}</option>`).join("");
   const wanted = preferred || "Premier League";
   selectEl.value = leagues.includes(wanted) ? wanted : (leagues[0] || "");
 }
 async function fillTeams(league, selectEl, keepValue) {
   const data = await api("/api/teams?league=" + encodeURIComponent(league));
   const teams = data.teams || [];
-  selectEl.innerHTML = teams.map(t => `<option>${t}</option>`).join("");
+  selectEl.innerHTML = teams.map(t => `<option>${esc(t)}</option>`).join("");
   if (keepValue && teams.includes(keepValue)) selectEl.value = keepValue;
   return teams;
 }
@@ -167,7 +171,7 @@ function standingsHTML(table, leagueName) {
     const gd = r.GD >= 0 ? "+" + r.GD : r.GD;
     return `<div class="stand-row">${zoneCls(i) ? `<span class="zone ${zoneCls(i)}"></span>` : ""}` +
       `<span class="stand-pos">${i + 1}</span>${avatar(r.team, "", r.crest_url)}` +
-      `<span class="stand-team"><span>${r.team}</span></span>` +
+      `<span class="stand-team"><span>${esc(r.team)}</span></span>` +
       `<span class="num">${r.P}</span><span class="num stand-hide-m">${r.W}</span><span class="num stand-hide-m">${r.D}</span>` +
       `<span class="num stand-hide-m">${r.L}</span><span class="num stand-hide-m">${r.GF}</span><span class="num stand-hide-m">${r.GA}</span>` +
       `<span class="num">${gd}</span><span class="num stand-pts">${r.Pts}</span>` +
@@ -181,7 +185,7 @@ function tableHTML(rows, cols) {
   const head = cols.map(c => `<th class="${c.num ? "num" : ""}">${c.label}</th>`).join("");
   const body = rows.map(r => "<tr>" + cols.map(c => {
     const v = r[c.key];
-    return `<td class="${c.num ? "num" : ""}">${c.fmt ? c.fmt(v) : v}</td>`;
+    return `<td class="${c.num ? "num" : ""}">${c.fmt ? c.fmt(v) : esc(v)}</td>`;
   }).join("") + "</tr>").join("");
   return `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
 }
@@ -339,7 +343,7 @@ function renderExtremes(table) {
   const byGA = [...table].sort((a, b) => a.GA - b.GA).slice(0, 5);
   const mini = (title, list, key) =>
     `<div><h3 style="margin-top:18px">${title}</h3>` +
-    list.map(r => `<div class="score-row">${avatar(r.team, "", r.crest_url)}<span>${r.team}</span><b>${r[key]}</b></div>`).join("") + `</div>`;
+    list.map(r => `<div class="score-row">${avatar(r.team, "", r.crest_url)}<span>${esc(r.team)}</span><b>${r[key]}</b></div>`).join("") + `</div>`;
   $("leagueExtremes").innerHTML = table.length
     ? `<div class="grid-2">${mini("⚽ Best attack (goals for)", byGF, "GF")}${mini("🧱 Best defence (fewest conceded)", byGA, "GA")}</div>` : "";
 }
@@ -431,8 +435,8 @@ function renderPredictInto(payload, els) {
   if (els.h2h) {
     const fh = payload.form_home || {}, fa = payload.form_away || {};
     els.h2h.innerHTML =
-      `<div class="h2h-row">${avatar(payload.home, "", crestOf(payload.home))}<span><b>${payload.home}</b> <span class="muted">${fh.points ?? 0} pts · GF ${fh.goals_for ?? "—"}</span></span><span style="margin-left:auto">${formPills(fh.form)}</span></div>` +
-      `<div class="h2h-row">${avatar(payload.away, "", crestOf(payload.away))}<span><b>${payload.away}</b> <span class="muted">${fa.points ?? 0} pts · GF ${fa.goals_for ?? "—"}</span></span><span style="margin-left:auto">${formPills(fa.form)}</span></div>`;
+      `<div class="h2h-row">${avatar(payload.home, "", crestOf(payload.home))}<span><b>${esc(payload.home)}</b> <span class="muted">${fh.points ?? 0} pts · GF ${fh.goals_for ?? "—"}</span></span><span style="margin-left:auto">${formPills(fh.form)}</span></div>` +
+      `<div class="h2h-row">${avatar(payload.away, "", crestOf(payload.away))}<span><b>${esc(payload.away)}</b> <span class="muted">${fa.points ?? 0} pts · GF ${fa.goals_for ?? "—"}</span></span><span style="margin-left:auto">${formPills(fa.form)}</span></div>`;
   }
   if (els.mc && payload.montecarlo_quick) {
     const mc = payload.montecarlo_quick;
@@ -441,9 +445,9 @@ function renderPredictInto(payload, els) {
       (maxDiff < 0.04 ? "agrees with the ensemble ✓" : `differs from ensemble by up to ${pct(maxDiff, 0)}`);
   }
   if (els.briefing && payload.briefing) {
-    els.briefing.innerHTML = payload.briefing.map(s => `<p style="margin:0 0 7px">${s}</p>`).join("");
+    els.briefing.innerHTML = payload.briefing.map(s => `<p style="margin:0 0 7px">${esc(s)}</p>`).join("");
   }
-  els.factors.innerHTML = `<ul class="factors">${(payload.factors || []).map(f => `<li>${f}</li>`).join("")}</ul>`;
+  els.factors.innerHTML = `<ul class="factors">${(payload.factors || []).map(f => `<li>${esc(f)}</li>`).join("")}</ul>`;
   const o25 = payload.over["2.5"], u25 = payload.under["2.5"];
   els.markets.innerHTML =
     barRow("Over 2.5", o25, "pb-slate", pct(o25)) +
@@ -489,8 +493,8 @@ async function loadTeam() {
     const f5 = t.form5 || {}, h = t.home || {}, a = t.away || {};
     $("teamHero").innerHTML =
       `<div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">${avatar(team, "avatar-lg", t.crest_url)}` +
-      `<div><div style="font-size:24px;font-weight:800;letter-spacing:-.02em">${team}</div>` +
-      `<div class="muted">${league} · Elo ${t.elo ? Math.round(t.elo) : "—"} · played ${t.played ?? "—"}</div></div>` +
+      `<div><div style="font-size:24px;font-weight:800;letter-spacing:-.02em">${esc(team)}</div>` +
+      `<div class="muted">${esc(league)} · Elo ${t.elo ? Math.round(t.elo) : "—"} · played ${t.played ?? "—"}</div></div>` +
       `<div style="margin-left:auto;text-align:right"><div class="muted" style="font-size:11px;font-weight:700;letter-spacing:.08em">LAST 5</div>` +
       `<div class="form-pills" style="margin:6px 0 0">${formPills(f5.form)}</div></div></div>`;
     $("teamCards").innerHTML = [
@@ -513,7 +517,7 @@ async function loadTeam() {
         t.recent_results.map(r => {
           const [gf, ga] = r.score.split("–").map(Number);
           const win = r.result === "W";
-          return `<div class="score-row">${avatar(r.opponent, "", r.opponent_crest)}<span>${r.venue === "H" ? "vs" : "@"} ${r.opponent} <span class="muted">· ${r.date}</span></span>` +
+          return `<div class="score-row">${avatar(r.opponent, "", r.opponent_crest)}<span>${r.venue === "H" ? "vs" : "@"} ${esc(r.opponent)} <span class="muted">· ${esc(r.date)}</span></span>` +
             `<b>${r.score}</b><span class="fp ${win ? "" : ""} fp-${r.result}">${r.result}</span></div>`;
         }).join("")
       : '<div class="muted">No recent matches.</div>';
@@ -530,7 +534,7 @@ async function loadInsights() {
     const d = await api("/api/insights");
     const col = (title, rows) => `<div><h3 style="margin-top:6px">${title}</h3>` +
       (rows && rows.length
-        ? rows.map(r => `<div class="score-row">${avatar(r.team, "", r.crest_url)}<span>${r.team} <span class="muted">· ${r.league}</span></span><b>${r.detail}</b></div>`).join("")
+        ? rows.map(r => `<div class="score-row">${avatar(r.team, "", r.crest_url)}<span>${esc(r.team)} <span class="muted">· ${esc(r.league)}</span></span><b>${esc(r.detail)}</b></div>`).join("")
         : '<div class="muted">No data</div>') + `</div>`;
     $("dashInsights").innerHTML =
       `<div class="grid-2">${col("🔥 Hottest form (last 5)", d.hottest_form)}${col("⚽ Best attack (last 10)", d.best_attack)}</div>` +
@@ -579,11 +583,11 @@ function renderMatches(search) {
     return `<div class="match-card" data-idx="${MATCHES_CACHE.indexOf(m)}">
       <div class="match-date">${day}<br/>${mon}</div>
       <div class="match-teams">
-        <div class="match-team ${hg < ag ? "loser" : ""}">${avatar(m.home, "", m.home_crest)}<span>${m.home}</span><span class="score">${isNaN(hg) ? "–" : hg}</span></div>
-        <div class="match-team ${ag < hg ? "loser" : ""}">${avatar(m.away, "", m.away_crest)}<span>${m.away}</span><span class="score">${isNaN(ag) ? "–" : ag}</span></div>
+        <div class="match-team ${hg < ag ? "loser" : ""}">${avatar(m.home, "", m.home_crest)}<span>${esc(m.home)}</span><span class="score">${isNaN(hg) ? "–" : hg}</span></div>
+        <div class="match-team ${ag < hg ? "loser" : ""}">${avatar(m.away, "", m.away_crest)}<span>${esc(m.away)}</span><span class="score">${isNaN(ag) ? "–" : ag}</span></div>
       </div>
       <div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end">
-        <span class="match-league">${m.comp_logo ? `<img class="comp-logo" style="height:15px;vertical-align:-2px;margin-right:6px" src="${m.comp_logo}" alt="" loading="lazy" onerror="this.remove()"/>` : ""}${m.league}${m.ht_score ? " · HT " + m.ht_score : ""}</span>
+        <span class="match-league">${m.comp_logo ? `<img class="comp-logo" style="height:15px;vertical-align:-2px;margin-right:6px" src="${esc(m.comp_logo)}" alt="" loading="lazy" onerror="this.remove()"/>` : ""}${esc(m.league)}${m.ht_score ? " · HT " + esc(m.ht_score) : ""}</span>
         <button class="btn-primary predict-mini" data-predict-idx="${MATCHES_CACHE.indexOf(m)}">Predict</button>
       </div>
     </div>`;
@@ -634,7 +638,7 @@ async function openTeamProfile(name, leagueHint) {
 }
 function ctxHTML(title, ctx, venueLabel) {
   const f5 = (ctx.form5 || {}), s = ctx.venue_split || {};
-  return `<div class="card" style="margin:0"><h3>${title}</h3>
+  return `<div class="card" style="margin:0"><h3>${esc(title)}</h3>
     <div class="muted">Last 5 (${f5.points ?? 0} pts) · GF ${f5.goals_for ?? "—"} · GA ${f5.goals_against ?? "—"}</div>
     <div class="form-pills">${formPills(f5.form) || "—"}</div>
     <div class="muted">${venueLabel}: P${s.played ?? 0} · ${s.w ?? 0}W ${s.d ?? 0}D ${s.l ?? 0}L · GF ${(s.gf_avg ?? 0).toFixed(2)} · GA ${(s.ga_avg ?? 0).toFixed(2)} · ${(s.pts_per_game ?? 0).toFixed(2)} pts/game</div></div>`;
@@ -645,8 +649,8 @@ async function openMatchDetail(m) {
   const h2h = d.head_to_head || {};
   const htTxt = d.home_ht_goals != null ? ` · Half-time ${d.home_ht_goals}–${d.away_ht_goals}` : "";
   $("matchDetail").innerHTML =
-    `<div class="detail-score">${m.home} ${d.home_goals}–${d.away_goals} ${m.away}</div>` +
-    `<div class="detail-sub">${d.league} · ${d.date}${htTxt}</div>` +
+    `<div class="detail-score">${esc(m.home)} ${d.home_goals}–${d.away_goals} ${esc(m.away)}</div>` +
+    `<div class="detail-sub">${esc(d.league)} · ${esc(d.date)}${esc(htTxt)}</div>` +
     `<div class="grid-2">${ctxHTML("🏠 " + m.home, d.home_ctx, "At home")}${ctxHTML("✈️ " + m.away, d.away_ctx, "Away")}</div>` +
     `<div class="muted" style="margin-top:14px">Head-to-head (all meetings in this league): ` +
     `${h2h.played ?? 0} played · ${h2h.home_team_wins ?? 0} home wins · ${h2h.draws ?? 0} draws · ${h2h.away_team_wins ?? 0} away wins · avg goals ${h2h.avg_goals != null ? h2h.avg_goals.toFixed(2) : "—"}</div>`;
@@ -688,7 +692,7 @@ function paletteItems(q) {
 function renderPalette() {
   const items = paletteItems($("paletteInput").value);
   $("paletteResults").innerHTML = items.length
-    ? items.map((it, i) => `<button class="pal-item" data-i="${i}">${it.label}<span class="pal-kind">${it.kind}</span></button>`).join("")
+    ? items.map((it, i) => `<button class="pal-item" data-i="${i}">${esc(it.label)}<span class="pal-kind">${esc(it.kind)}</span></button>`).join("")
     : '<div class="muted" style="padding:12px">No results</div>';
   $("paletteResults").dataset.items = JSON.stringify(items.map((_, i) => i));
   window._palItems = items;
@@ -728,8 +732,8 @@ async function loadAllTeams() {
     $("teamsGrid").innerHTML = teams.length ? teams.map(t =>
       `<div class="team-card" data-team="${encodeURIComponent(t.name)}" data-league="${encodeURIComponent(t.league || "")}">
          ${avatar(t.name, "avatar-lg", t.crest_url)}
-         <div class="tc-name">${t.name}</div>
-         <div class="tc-meta">${t.league || "—"}<br/>${t.country || "—"} · ${t.played ?? 0} matches in data${t.stadium ? "<br/>🏟 " + t.stadium : ""}</div>
+         <div class="tc-name">${esc(t.name)}</div>
+         <div class="tc-meta">${esc(t.league || "—")}<br/>${esc(t.country || "—")} · ${t.played ?? 0} matches in data${t.stadium ? "<br/>🏟 " + esc(t.stadium) : ""}</div>
        </div>`).join("")
       : '<div class="muted">No teams match these filters.</div>';
   } catch (err) { setError($("teamsGrid"), err); }
@@ -789,8 +793,8 @@ async function loadSync() {
     const s = await api("/api/sync/status");
     $("providerCards").innerHTML = (s.providers || []).map(p =>
       `<div class="prov-card"><span class="prov-dot ${p.available ? "prov-ok" : "prov-off"}"></span>
-       <div><div style="font-weight:700">${p.name}</div>
-       <div class="muted">${p.detail}</div>
+       <div><div style="font-weight:700">${esc(p.name)}</div>
+       <div class="muted">${esc(p.detail)}</div>
        <div class="muted">${(p.capabilities || []).map(c => `<span class="chip" style="margin:4px 4px 0 0;padding:3px 10px">${c}</span>`).join("")}</div></div></div>`).join("");
     const ls = s.last_sync;
     $("syncLastInfo").textContent = ls
@@ -821,9 +825,9 @@ async function loadCrypto() {
     $("cryptoCoins").innerHTML = `<div class="team-grid">` + coins.map(([code, c]) =>
       `<div class="team-card" style="cursor:default">
          <img src="/api/crypto/qr/${code}" alt="${c.label} QR code" style="width:124px;height:124px;border-radius:14px;background:#fff;padding:8px"/>
-         <div class="tc-name">${c.label}</div>
-         <div class="tc-meta">${c.network}<br/><code style="word-break:break-all">${c.address}</code></div>
-         <button class="btn-primary copy-btn" style="margin-top:10px;padding:8px 16px;font-size:12.5px" data-addr="${c.address}">Copy address</button>
+         <div class="tc-name">${esc(c.label)}</div>
+         <div class="tc-meta">${esc(c.network)}<br/><code style="word-break:break-all">${esc(c.address)}</code></div>
+         <button class="btn-primary copy-btn" style="margin-top:10px;padding:8px 16px;font-size:12.5px" data-addr="${esc(c.address)}">Copy address</button>
        </div>`).join("") + `</div>
        <div class="muted" style="margin-top:10px">Send only the matching network asset (e.g. USDT-TRC20 addresses start with T). Verify before confirming — crypto transfers cannot be reversed.</div>`;
     document.querySelectorAll(".copy-btn").forEach(b => b.addEventListener("click", async () => {
@@ -878,7 +882,7 @@ async function init() {
   const maxC = counts.length ? counts[0][1] : 1;
   $("dataCounts").innerHTML = counts.length
     ? counts.map(([k, v]) =>
-        `<div class="score-row"><span>${k}</span><span class="pb-track" style="max-width:280px"><span class="pb-fill pb-home" style="display:block;width:${Math.round(v / maxC * 100)}%"></span></span><b>${v.toLocaleString()}</b></div>`).join("")
+        `<div class="score-row"><span>${esc(k)}</span><span class="pb-track" style="max-width:280px"><span class="pb-fill pb-home" style="display:block;width:${Math.round(v / maxC * 100)}%"></span></span><b>${v.toLocaleString()}</b></div>`).join("")
     : '<div class="muted">No data yet.</div>';
 
   document.querySelectorAll(".nav-item").forEach(b =>
@@ -953,8 +957,8 @@ async function init() {
     }
     if (m.status === "upcoming") {
       $("matchDetail").innerHTML =
-        `<div class="detail-score">${m.home} vs ${m.away}</div>` +
-        `<div class="detail-sub">${m.league} · ${m.date} · upcoming fixture (no score yet)</div>` +
+        `<div class="detail-score">${esc(m.home)} vs ${esc(m.away)}</div>` +
+        `<div class="detail-sub">${esc(m.league)} · ${esc(m.date)} · upcoming fixture (no score yet)</div>` +
         `<div class="muted" style="text-align:center">Use the Predict button on the card to run the model on this fixture.</div>`;
       $("matchDetailCard").classList.remove("hidden");
       $("matchDetailCard").scrollIntoView({ behavior: "smooth" });
@@ -1017,7 +1021,7 @@ async function init() {
   try {
     const comps = await api("/api/competitions");
     const apiComps = (comps.competitions || []).filter(c => c.api_code);
-    $("syncComp").innerHTML = apiComps.map(c => `<option value="${c.key}">${c.name}</option>`).join("");
+    $("syncComp").innerHTML = apiComps.map(c => `<option value="${esc(c.key)}">${esc(c.name)}</option>`).join("");
   } catch (e) { /* syncComp stays empty; API fetch needs key anyway */ }
 
   // command palette

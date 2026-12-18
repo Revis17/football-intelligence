@@ -18,3 +18,13 @@ services:
         sync: false  # optional: paste a free football-data.org key in the dashboard
       - key: API_TOKEN
         sync: false  # recommended: random secret protecting sync/monte-carlo/backtest endpoints
+      - key: NOWPAYMENTS_API_KEY
+        sync: false  # optional: enables crypto sponsor invoices (nowpayments.io)
+      - key: CRYPTO_BTC_ADDRESS
+        sync: false  # optional: your BTC receiving address for donations
+      - key: CRYPTO_ETH_ADDRESS
+        sync: false  # optional: your ETH receiving address
+      - key: CRYPTO_USDT_ADDRESS
+        sync: false  # optional: your USDT (TRC20) receiving address
+      - key: CRYPTO_LTC_ADDRESS
+        sync: false  # optional: your LTC receiving address

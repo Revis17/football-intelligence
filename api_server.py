@@ -760,6 +760,95 @@ def insights():
     return build_insights(load_df())
 
 
+# --------------------------------------------------------------------------
+# Crypto payments (donations + sponsor invoices). Wallet addresses come
+# ONLY from host environment variables — never hard-coded, never invented.
+# --------------------------------------------------------------------------
+import io as _io  # noqa: E402
+
+CRYPTO_COINS = {
+    "BTC": ("Bitcoin (BTC)", "Bitcoin", "CRYPTO_BTC_ADDRESS"),
+    "ETH": ("Ethereum (ETH)", "Ethereum ERC20", "CRYPTO_ETH_ADDRESS"),
+    "USDT": ("Tether (USDT)", "Tether TRC20", "CRYPTO_USDT_ADDRESS"),
+    "LTC": ("Litecoin (LTC)", "Litecoin", "CRYPTO_LTC_ADDRESS"),
+}
+
+
+def _crypto_config() -> dict:
+    coins = {}
+    for code, (label, network, env) in CRYPTO_COINS.items():
+        addr = os.environ.get(env, "").strip()
+        if addr:
+            coins[code] = {"label": label, "network": network,
+                           "address": addr, "address_hint": "…" + addr[-6:]}
+    return {
+        "coins": coins,
+        "invoice_configured": bool(os.environ.get("NOWPAYMENTS_API_KEY")),
+        "note": ("Set CRYPTO_BTC_ADDRESS / CRYPTO_ETH_ADDRESS / CRYPTO_USDT_ADDRESS / "
+                 "CRYPTO_LTC_ADDRESS in the host's secret settings to enable donations. "
+                 "Set NOWPAYMENTS_API_KEY to enable crypto invoice links for sponsors."),
+    }
+
+
+@app.get("/api/crypto/config")
+def crypto_config():
+    return _crypto_config()
+
+
+@app.get("/api/crypto/qr/{coin}")
+def crypto_qr(coin: str):
+    from fastapi.responses import Response
+    coin = coin.upper()
+    entry = CRYPTO_COINS.get(coin)
+    if not entry:
+        raise HTTPException(status_code=404, detail=f"Unknown coin: {coin}")
+    address = os.environ.get(entry[2], "").strip()
+    if not address:
+        raise HTTPException(status_code=404, detail=f"{coin} donations not configured")
+    import qrcode
+    img = qrcode.make(address)
+    buf = _io.BytesIO()
+    img.save(buf, format="PNG")
+    return Response(content=buf.getvalue(), media_type="image/png")
+
+
+class CryptoInvoiceRequest(BaseModel):
+    amount_usd: float
+    description: str = "Football Intelligence sponsorship/support"
+
+
+@app.post("/api/payments/crypto-invoice", dependencies=[Depends(require_token)])
+def crypto_invoice(req: CryptoInvoiceRequest):
+    """Create a NOWPayments invoice (sponsor/supporter pays by crypto).
+
+    Requires NOWPAYMENTS_API_KEY in host secrets. The payer lands on a
+    hosted checkout (card/coin selection handled by NOWPayments); enable
+    IPN webhook verification in your NOWPayments dashboard for automatic
+    fulfilment, or confirm payment manually and activate manually.
+    """
+    import requests as _requests
+    key = os.environ.get("NOWPAYMENTS_API_KEY", "")
+    if not key:
+        raise HTTPException(status_code=400,
+                            detail="Crypto invoices not configured (set NOWPAYMENTS_API_KEY on the host).")
+    if req.amount_usd <= 0:
+        raise HTTPException(status_code=400, detail="amount_usd must be positive")
+    try:
+        resp = _requests.post(
+            "https://api.nowpayments.io/v1/invoice",
+            headers={"x-api-key": key, "Content-Type": "application/json"},
+            json={"price_amount": float(req.amount_usd), "price_currency": "usd",
+                  "order_description": req.description[:200]},
+            timeout=30)
+        data = resp.json()
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"NOWPayments request failed: {exc}")
+    if resp.status_code != 201 or not data.get("invoice_url"):
+        raise HTTPException(status_code=502, detail=f"NOWPayments error: {data.get('message', resp.status_code)}")
+    return {"invoice_url": data["invoice_url"], "payment_id": data.get("id"),
+            "amount_usd": float(req.amount_usd)}
+
+
 @app.get("/api/competitions")
 def competitions(country: str | None = None, continent: str | None = None):
     return {"competitions": build_competitions(load_df(), country, continent)}

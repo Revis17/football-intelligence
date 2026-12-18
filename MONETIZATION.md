@@ -57,6 +57,36 @@ via **Stripe** (needs account + ID verification in a supported country):
 app-side you'd add a checkout link and a simple entitlement check
 (`API_TOKEN` per subscriber is the simplest version of this).
 
+## Crypto payments (donations & sponsor invoices) — implemented
+
+The premium app has a **Support** page wired for crypto. Two modes:
+
+### A. Donation wallets (simplest, you receive coins directly)
+1. Create wallets you control: e.g. MetaMask (ETH/USDT-ERC20) or an exchange
+   account (BTC/USDT) — **write down your seed phrase offline; never share it**.
+2. In your host's secret settings (Render dashboard / VPS `.env`), set any of:
+   `CRYPTO_BTC_ADDRESS`, `CRYPTO_ETH_ADDRESS`, `CRYPTO_USDT_ADDRESS` (send TRC20 USDT — cheap fees),
+   `CRYPTO_LTC_ADDRESS` to your **receiving** addresses.
+3. Redeploy. The Support page then shows each coin's address + QR code with a
+   Copy button. Addresses are public by design — that's how donation wallets work.
+4. Test with a tiny amount first, and always double-check network (e.g. USDT-TRC20
+   addresses start with `T`). Crypto transfers are irreversible.
+
+### B. Sponsor invoices via NOWPayments (hosted checkout, pays by card or crypto)
+1. Create a free merchant account at <https://nowpayments.io>, complete verification,
+   and copy your **API key** into the host secret `NOWPAYMENTS_API_KEY`
+   (also set `API_TOKEN` — invoice creation sits behind it).
+2. In the app: **Support → amount → Create crypto invoice**. The sponsor lands on
+   NOWPayments' hosted checkout; enable the IPN webhook in your NOWPayments
+   dashboard to get notified/verify payments (or confirm manually — activation
+   of a sponsor slot is manual via `SPONSOR_CONFIG` in `frontend/app.js`).
+3. Payout: NOWPayments settles to your exchange/bank per your settings.
+
+### Notes & responsibilities
+- Declare crypto income per your country's tax rules; keep wallet/invoice records.
+- Never print seed phrases/private keys anywhere; the app never needs them.
+- Sponsors paying in crypto still count as advertising — keep the “Sponsored” labels.
+
 ## 5. Keep it clean while growing
 - No fake predictions, no “guaranteed wins” language (already disclaimed app-wide).
 - Keep CI green (secret scan + pip-audit run on every push) and keys only in

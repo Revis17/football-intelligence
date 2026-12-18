@@ -138,6 +138,19 @@ def test_sponsor_slots_privacy_and_ads_txt():
     assert ads.status_code == 200 and "pub-" in ads.text or "ads.txt" in ads.text
 
 
+def test_crypto_config_and_invoice_guards(monkeypatch):
+    from fastapi.testclient import TestClient
+    for var in ["CRYPTO_BTC_ADDRESS", "CRYPTO_ETH_ADDRESS", "CRYPTO_USDT_ADDRESS",
+                "CRYPTO_LTC_ADDRESS", "NOWPAYMENTS_API_KEY", "API_TOKEN"]:
+        monkeypatch.delenv(var, raising=False)
+    client = TestClient(api_server.app, raise_server_exceptions=False)
+    cfg = client.get("/api/crypto/config").json()
+    assert cfg["coins"] == {} and cfg["invoice_configured"] is False
+    assert client.get("/api/crypto/qr/BTC").status_code == 404
+    inv = client.post("/api/payments/crypto-invoice", json={"amount_usd": 25})
+    assert inv.status_code == 400  # key not configured -> honest refusal, no fake invoice
+
+
 def test_http_health_meta_and_frontend():
     from fastapi.testclient import TestClient
     client = TestClient(api_server.app, raise_server_exceptions=False)

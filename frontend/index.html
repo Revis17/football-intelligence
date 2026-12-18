@@ -38,6 +38,7 @@
       <button data-view="models" class="nav-item">Models</button>
       <button data-view="api" class="nav-item">API &amp; Sync</button>
       <button data-view="data" class="nav-item">Data</button>
+      <button data-view="support" class="nav-item">♥ Support</button>
     </nav>
     <div class="top-actions">
       <span class="db-pill" id="dbPill">● loading…</span>
@@ -336,6 +337,30 @@
         <p class="muted">Add more data anytime: run <code>python scripts/import_openfootball.py</code> for
         UCL/UEL/UECL + 26 more leagues, or import any CSV (football-data.co.uk format supported)
         from the Streamlit app's Historical Database page. The database stays on this device only.</p>
+      </div>
+    </section>
+
+    <!-- SUPPORT / CRYPTO -->
+    <section class="view" id="view-support">
+      <div class="card">
+        <div class="card-head"><h3>♥ Support with crypto</h3><span class="hint">Donations &amp; sponsor payments</span></div>
+        <div id="cryptoCoins"><div class="skel" style="height:120px"></div></div>
+      </div>
+      <div class="card">
+        <h3>Pay a sponsorship / support amount by crypto invoice</h3>
+        <div class="controls">
+          <label>Amount (USD)<input type="number" class="select odds-input" id="invoiceAmount" value="25" min="1" step="1" /></label>
+          <label>Description<input type="text" class="select" id="invoiceDesc" value="Football Intelligence sponsorship" style="min-width:260px" /></label>
+          <button class="btn-primary" id="invoiceBtn">Create crypto invoice</button>
+        </div>
+        <div class="muted" style="margin-top:10px" id="invoiceNote">Invoice checkout is handled by NOWPayments (card or crypto). Live mode requires the owner's API key on the host; otherwise use a wallet address above.</div>
+      </div>
+      <div class="card">
+        <h3>⚠ Before you send crypto</h3>
+        <p class="muted">Crypto payments are <b>irreversible</b> — always double-check the address/network and test with a
+        small amount first. Send only the network shown (e.g. USDT-TRC20 addresses start with T). This app never
+        asks for your seed phrase or private keys — anyone who does is a scammer. Supporter/sponsor activation is
+        confirmed manually by the owner after payment clears.</p>
       </div>
     </section>
 

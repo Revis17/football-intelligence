@@ -304,6 +304,7 @@ const VIEW_TITLES = {
   goals: ["Goals Probability", "Totals, over/under and BTTS."],
   models: ["Model Performance", "Chronological out-of-sample backtest."],
   data: ["Data & Leagues", "What is in your local database."],
+  support: ["Support with Crypto", "Donate or pay a sponsorship in BTC, ETH, USDT or LTC."],
   privacy: ["Privacy Policy", "What this app collects (spoiler: nothing)."],
   about: ["About", "Open-source football probability engine."],
 };
@@ -805,6 +806,33 @@ async function loadSync() {
   } catch (err) { setError($("providerCards"), err); }
 }
 
+/* ---------------- crypto support ---------------- */
+async function loadCrypto() {
+  try {
+    const cfg = await api("/api/crypto/config");
+    const coins = Object.entries(cfg.coins || {});
+    if (!coins.length) {
+      $("cryptoCoins").innerHTML = `<div class="muted">Crypto donations are not configured on this deployment yet.<br/>
+        Owner: set <code>CRYPTO_BTC_ADDRESS</code> / <code>CRYPTO_ETH_ADDRESS</code> / <code>CRYPTO_USDT_ADDRESS</code> /
+        <code>CRYPTO_LTC_ADDRESS</code> in the host's secret settings (see MONETIZATION.md), then reload.<br/>
+        Crypto invoices: ${cfg.invoice_configured ? "available below ✓" : "configure NOWPAYMENTS_API_KEY first"}.</div>`;
+      return;
+    }
+    $("cryptoCoins").innerHTML = `<div class="team-grid">` + coins.map(([code, c]) =>
+      `<div class="team-card" style="cursor:default">
+         <img src="/api/crypto/qr/${code}" alt="${c.label} QR code" style="width:124px;height:124px;border-radius:14px;background:#fff;padding:8px"/>
+         <div class="tc-name">${c.label}</div>
+         <div class="tc-meta">${c.network}<br/><code style="word-break:break-all">${c.address}</code></div>
+         <button class="btn-primary copy-btn" style="margin-top:10px;padding:8px 16px;font-size:12.5px" data-addr="${c.address}">Copy address</button>
+       </div>`).join("") + `</div>
+       <div class="muted" style="margin-top:10px">Send only the matching network asset (e.g. USDT-TRC20 addresses start with T). Verify before confirming — crypto transfers cannot be reversed.</div>`;
+    document.querySelectorAll(".copy-btn").forEach(b => b.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(b.dataset.addr); toast("Address copied"); }
+      catch (e) { toast("Copy failed — select the address text manually", "err"); }
+    }));
+  } catch (e) { setError($("cryptoCoins"), e); }
+}
+
 /* ---------------- init ---------------- */
 async function init() {
   renderSponsors();
@@ -972,6 +1000,19 @@ async function init() {
 
   // initial loads for expansion views
   loadPlayers().catch(console.error);
+  loadCrypto().catch(console.error);
+  $("invoiceBtn").addEventListener("click", async () => {
+    const btn = $("invoiceBtn"); setLoading(btn, "Creating invoice…");
+    try {
+      const r = await post("/api/payments/crypto-invoice", {
+        amount_usd: parseFloat($("invoiceAmount").value),
+        description: $("invoiceDesc").value,
+      });
+      window.open(r.invoice_url, "_blank");
+      toast("Invoice created — complete payment in the new tab");
+    } catch (e) { toast(e.message || "Invoice failed", "err"); }
+    finally { clearLoading(btn); }
+  });
   loadSync().catch(console.error);
   try {
     const comps = await api("/api/competitions");

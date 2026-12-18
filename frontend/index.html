@@ -49,6 +49,7 @@
   </header>
 
   <main class="main">
+    <div class="ad-slot ad-top" id="adTop"></div>
     <div class="page-head">
       <div>
         <h1 id="viewTitle">Dashboard</h1>
@@ -73,6 +74,7 @@
         <div class="card stat"><div class="stat-label">Teams</div><div class="stat-value" id="statTeams">—</div><div class="stat-note">tracked clubs</div></div>
         <div class="card stat"><div class="stat-label">Engine</div><div class="stat-value" style="font-size:19px;padding-top:8px">Poisson × Elo × ML</div><div class="stat-note">ensemble probabilities</div></div>
       </div>
+      <div class="ad-slot" id="adDash"></div>
       <div class="card">
         <div class="card-head"><h3>🔥 Insights — in form right now</h3><span class="hint">across all leagues · last matches in data</span></div>
         <div id="dashInsights"><div class="skel" style="height:120px"></div></div>
@@ -337,7 +339,43 @@
       </div>
     </section>
 
-    <footer class="foot">Football Intelligence · probabilities are statistical estimates, not guaranteed outcomes · not betting advice</footer>
+    <!-- PRIVACY -->
+    <section class="view" id="view-privacy">
+      <div class="card">
+        <h3>Privacy Policy</h3>
+        <p class="muted">Last updated: December 2026</p>
+        <p><b>What we collect:</b> nothing. There are no user accounts, logins, comments, or personal profiles in this app.
+        Match data and predictions are computed from public sports results stored in a local database on the server.</p>
+        <p><b>Browser storage:</b> if you use protected API features on a self-hosted deployment, your API token is kept
+        only in that browser's local storage. No analytics or tracking pixels are built into this app.</p>
+        <p><b>Third-party content:</b> team crests and logos are loaded directly from Wikimedia/ESPN image servers in your
+        browser (those servers see your IP address as with any image fetch). Live standings are fetched server-side from
+        ESPN/Wikipedia. If advertising is enabled on a deployment, ad partners (e.g. Google AdSense) may use cookies to
+        personalise ads — see Google's Ads Privacy page for details and opt-outs.</p>
+        <p><b>Betting disclaimer:</b> probabilities are statistical estimates, not guaranteed outcomes and not betting advice.</p>
+      </div>
+    </section>
+
+    <!-- ABOUT -->
+    <section class="view" id="view-about">
+      <div class="card">
+        <h3>About Football Intelligence</h3>
+        <p>Football Intelligence is an open-source football analytics engine: Poisson and Dixon–Coles score models,
+        Elo ratings, xG (where available), machine-learning ensemble and seeded Monte Carlo simulation, applied to
+        22,000+ real matches across 31 European competitions. Every number shown comes from a named source
+        (openfootball public-domain results, ESPN public API, Wikipedia live tables) — synthetic demo data is
+        always labelled as such.</p>
+        <p class="muted">Contact &amp; source code: <a href="https://github.com/Revis17/football-intelligence" target="_blank" rel="noopener" style="color:#A5B4FC">github.com/Revis17/football-intelligence</a></p>
+      </div>
+    </section>
+
+    <div class="ad-slot" id="adFoot"></div>
+    <footer class="foot">
+      Football Intelligence · probabilities are statistical estimates, not guaranteed outcomes · not betting advice<br/>
+      <button class="foot-link" data-goto="privacy">Privacy Policy</button> ·
+      <button class="foot-link" data-goto="about">About</button> ·
+      <a class="foot-link" href="https://github.com/Revis17/football-intelligence" target="_blank" rel="noopener">GitHub</a>
+    </footer>
   </main>
 
   <!-- command palette -->

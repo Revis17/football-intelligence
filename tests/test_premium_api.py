@@ -128,6 +128,16 @@ def test_security_headers_and_token_guard(monkeypatch):
     assert allowed.status_code == 200
 
 
+def test_sponsor_slots_privacy_and_ads_txt():
+    from fastapi.testclient import TestClient
+    client = TestClient(api_server.app, raise_server_exceptions=False)
+    html = client.get("/").text
+    assert 'id="adTop"' in html and 'id="adDash"' in html and 'id="adFoot"' in html
+    assert "Privacy Policy" in html and "About Football Intelligence" in html
+    ads = client.get("/ads.txt")
+    assert ads.status_code == 200 and "pub-" in ads.text or "ads.txt" in ads.text
+
+
 def test_http_health_meta_and_frontend():
     from fastapi.testclient import TestClient
     client = TestClient(api_server.app, raise_server_exceptions=False)

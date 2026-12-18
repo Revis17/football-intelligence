@@ -8,6 +8,44 @@ const pct = (p, d = 1) => (p * 100).toFixed(d) + "%";
 let META = null;
 let MATCHES_CACHE = [];
 
+/* Sponsor slots config.
+   Currently: labelled house placeholders ("Your brand here").
+   Direct sponsor: set slots[id] = { brand: "Acme", text: "...", url: "https://..." }.
+   Google AdSense (after approval on your own domain): set adsenseClient to your
+   publisher id ("ca-pub-...") and each slots[id] to its Ad Slot ID string. */
+const SPONSOR_CONFIG = {
+  adsenseClient: null,
+  slots: { adTop: null, adDash: null, adFoot: null },
+};
+function renderSponsors() {
+  const house = `<div class="ad-box"><div class="ad-label">Sponsored</div>
+    <div class="ad-title">Your brand here</div>
+    <div class="ad-sub">Reach football fans every matchday · <a href="https://github.com/Revis17/football-intelligence" target="_blank" rel="noopener">Sponsor this app</a></div></div>`;
+  for (const id of ["adTop", "adDash", "adFoot"]) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+    const cfg = SPONSOR_CONFIG.slots[id];
+    if (SPONSOR_CONFIG.adsenseClient && cfg) {
+      el.innerHTML = `<div class="ad-label" style="text-align:center;margin-bottom:6px">Sponsored</div>` +
+        `<ins class="adsbygoogle" style="display:block" data-ad-client="${SPONSOR_CONFIG.adsenseClient}" data-ad-slot="${cfg}" data-ad-format="auto" data-full-width-responsive="true"></ins>`;
+    } else if (cfg && cfg.brand) {
+      el.innerHTML = `<div class="ad-box"><div class="ad-label">Sponsored</div>
+        <div class="ad-title">${cfg.brand}</div>
+        <div class="ad-sub">${cfg.text || ""} ${cfg.url ? `<a href="${cfg.url}" target="_blank" rel="noopener sponsored">Visit sponsor →</a>` : ""}</div></div>`;
+    } else {
+      el.innerHTML = house;
+    }
+  }
+  if (SPONSOR_CONFIG.adsenseClient) {
+    const s = document.createElement("script");
+    s.async = true;
+    s.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${SPONSOR_CONFIG.adsenseClient}`;
+    s.crossOrigin = "anonymous";
+    document.head.appendChild(s);
+    setTimeout(() => { (window.adsbygoogle = window.adsbygoogle || []).push({}); }, 400);
+  }
+}
+
 async function api(path, options) {
   const attempt = async () => {
     const opts = { ...(options || {}) };
@@ -266,6 +304,8 @@ const VIEW_TITLES = {
   goals: ["Goals Probability", "Totals, over/under and BTTS."],
   models: ["Model Performance", "Chronological out-of-sample backtest."],
   data: ["Data & Leagues", "What is in your local database."],
+  privacy: ["Privacy Policy", "What this app collects (spoiler: nothing)."],
+  about: ["About", "Open-source football probability engine."],
 };
 function showView(name) {
   document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
@@ -767,6 +807,9 @@ async function loadSync() {
 
 /* ---------------- init ---------------- */
 async function init() {
+  renderSponsors();
+  document.querySelectorAll("[data-goto]").forEach(b =>
+    b.addEventListener("click", () => showView(b.dataset.goto)));
   try {
     META = await api("/api/meta");
   } catch (e) {

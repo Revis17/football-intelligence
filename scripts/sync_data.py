@@ -23,6 +23,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+try:
+    from dotenv import load_dotenv
+    load_dotenv(Path(__file__).resolve().parents[1] / ".env")
+except Exception:
+    pass
+
 from data_collection.european_leagues import COMPETITIONS  # noqa: E402
 from data_collection.providers import FootballDataOrgProvider, LocalDatabaseProvider, derive_short_name  # noqa: E402
 from data_collection.preprocessing import clean_matches  # noqa: E402

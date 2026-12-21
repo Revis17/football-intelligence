@@ -635,8 +635,8 @@ def build_competitions(df, country: str | None = None, continent: str | None = N
         rec = {
             "key": key, "name": e["name"], "country": e["country"], "continent": "Europe",
             "type": "cup" if e["category"] == "europe_cup" else "league",
-            "logo_url": row.get("logo_url") if isinstance(row, dict) else None,
-            "current_season": row.get("current_season") if isinstance(row, dict) else None,
+            "logo_url": (_crest_proxy_url(row.get("logo_url")) if hasattr(row, "get") else None),
+            "current_season": (row.get("current_season") if hasattr(row, "get") else None),
             "api_code": e.get("api_code"), "div_code": e.get("div_code"),
             "matches": int(len(league_matches)), "teams": len(teams_set),
             "category": e["category"],

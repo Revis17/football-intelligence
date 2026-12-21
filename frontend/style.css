@@ -240,6 +240,10 @@ canvas{width:100%}
 .foot-link:hover{text-decoration:underline}
 .results-scroll{max-height:440px; overflow-y:auto; padding-right:4px}
 .comp-logo{height:34px; width:auto; max-width:150px; object-fit:contain; vertical-align:middle; background:rgba(255,255,255,.88); border-radius:9px; padding:3px 7px}
+.comp-strip{display:flex; gap:8px; flex-wrap:wrap; margin:10px 0 14px}
+.comp-chip{display:inline-flex; align-items:center; gap:7px; padding:6px 12px 6px 8px; border-radius:999px; border:1px solid var(--line); background:rgba(255,255,255,.04); color:#C7CEDD; font-size:12px; font-weight:600; cursor:pointer; transition:all .15s}
+.comp-chip:hover{border-color:rgba(165,180,252,.55); color:#fff; transform:translateY(-1px)}
+.comp-chip img{height:18px; width:auto; max-width:44px; object-fit:contain}
 .follow-star{margin-top:12px; padding:8px 14px; font-size:12.5px}
 .card{box-shadow:0 10px 34px rgba(0,0,0,.26), inset 0 1px 0 rgba(255,255,255,.05)}
 .card:hover{border-color:rgba(148,163,184,.24)}

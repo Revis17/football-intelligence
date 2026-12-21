@@ -322,6 +322,20 @@ function showView(name) {
   window.scrollTo({ top: 0 });
 }
 
+async function loadCompStrip() {
+  const host = $("dashCompStrip");
+  if (!host) return;
+  try {
+    const data = await api("/api/competitions");
+    const comps = (data.competitions || []).filter(c => c.logo_url).sort((a, b) => b.matches - a.matches).slice(0, 12);
+    host.innerHTML = comps.map(c => '<button type="button" class="comp-chip" data-comp-league="' + esc(c.name) + '" title="' + esc(c.name) + '"><img src="' + esc(c.logo_url) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"/>' + esc(c.name) + '</button>').join("");
+    host.querySelectorAll("[data-comp-league]").forEach(b => b.addEventListener("click", () => {
+      $("dashLeague").value = b.dataset.compLeague;
+      $("dashLeague").dispatchEvent(new Event("change", { bubbles: true }));
+    }));
+  } catch (e) { host.innerHTML = ""; }
+}
+
 async function loadDashboard() {
   const league = $("dashLeague").value;
   await fillTeams(league, $("dashTeam"), $("dashTeam").value);
@@ -1002,6 +1016,7 @@ async function init() {
     loadLeagueView().catch(console.error);
   });
   loadInsights().catch(console.error);
+  loadCompStrip().catch(console.error);
   syncFollowButtons();
 
   $("scoreBtn").addEventListener("click", () =>

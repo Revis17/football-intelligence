@@ -151,6 +151,35 @@ def test_crypto_config_and_invoice_guards(monkeypatch):
     assert inv.status_code == 400  # key not configured -> honest refusal, no fake invoice
 
 
+def test_crest_proxy_allowlist_and_cache(monkeypatch):
+    from fastapi.testclient import TestClient
+    import api_server as srv
+    srv.CREST_PROXY_CACHE.clear()
+    client = TestClient(srv.app, raise_server_exceptions=False)
+    # SSRF guard: non-allowlisted host is rejected before any fetch
+    assert client.get("/api/crest", params={"url": "https://example.com/evil.png"}).status_code == 400
+    assert client.get("/api/crest", params={"url": "http://thumb.wikimedia.org/x.png"}).status_code == 400
+    # allowlisted host: fake upstream, verify caching (2nd hit serves from memory)
+    calls = {"n": 0}
+    class _Resp:
+        status_code = 200
+        headers = {"content-type": "image/png"}
+        content = b"\x89PNG-fake-crest"
+    def _fake_get(url, **kw):
+        calls["n"] += 1
+        return _Resp()
+    import requests as _rq
+    monkeypatch.setattr(_rq, "get", _fake_get)
+    url = "https://thumb.wikimedia.org/wikipedia/en/thumb/5/53/Arsenal_FC.svg/330px-Arsenal_FC.svg.png"
+    r1 = client.get("/api/crest", params={"url": url})
+    r2 = client.get("/api/crest", params={"url": url})
+    assert r1.status_code == 200 and r2.status_code == 200
+    assert r1.headers.get("cache-control", "").startswith("public")
+    assert calls["n"] == 1  # second request served from cache
+    assert srv._crest_proxy_url("https://evil.example/x.png") is None
+    assert srv._crest_proxy_url("/static/logo-512.png") == "/static/logo-512.png"
+
+
 def test_http_health_meta_and_frontend():
     from fastapi.testclient import TestClient
     client = TestClient(api_server.app, raise_server_exceptions=False)

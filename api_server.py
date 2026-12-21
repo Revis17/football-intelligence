@@ -55,15 +55,47 @@ class RateLimiter:
 
 
 # general API traffic vs expensive compute (monte-carlo/backtest/sync/payments)
-rate_limiter = RateLimiter({"general": (120, 60.0), "expensive": (15, 60.0)})
+rate_limiter = RateLimiter({"general": (120, 60.0), "expensive": (15, 60.0), "crest": (600, 60.0)})
 EXPENSIVE_PREFIXES = ("/api/montecarlo", "/api/backtest", "/api/sync", "/api/payments")
+
+
+CREST_ALLOWED_HOSTS = {
+    "a.espncdn.com",
+    "thumb.wikimedia.org",
+    "upload.wikimedia.org",
+}
+CREST_PROXY_CACHE: dict[str, tuple[float, bytes, str]] = {}
+CREST_PROXY_TTL_SECONDS = 60 * 60 * 24 * 7
+CREST_PROXY_LOCK = threading.Lock()
+
+
+def _crest_proxy_url(url: str | None) -> str | None:
+    """Route external crests through the same-origin cache endpoint.
+
+    Local/static logo URLs are unchanged. Other remote URL schemes/hosts are
+    rejected by returning None, forcing the monogram fallback."""
+    if not url:
+        return None
+    from urllib.parse import quote, urlparse
+    raw = str(url).strip()
+    if raw.startswith("/static/"):
+        return raw
+    parsed = urlparse(raw)
+    if parsed.scheme != "https" or parsed.hostname not in CREST_ALLOWED_HOSTS:
+        return None
+    return "/api/crest?url=" + quote(raw, safe="")
 
 
 @app.middleware("http")
 async def security_headers(request, call_next):
     if request.url.path.startswith("/api/"):
         from fastapi.responses import JSONResponse
-        bucket = "expensive" if request.url.path.startswith(EXPENSIVE_PREFIXES) else "general"
+        if request.url.path == "/api/crest":
+            bucket = "crest"
+        elif request.url.path.startswith(EXPENSIVE_PREFIXES):
+            bucket = "expensive"
+        else:
+            bucket = "general"
         client_ip = request.headers.get("x-forwarded-for", request.client.host if request.client else "unknown")
         if not rate_limiter.allow(f"{bucket}:{client_ip}", bucket):
             return JSONResponse(status_code=429,
@@ -131,10 +163,16 @@ def team_names(df) -> list[str]:
 # payload builders (pure, unit-testable without HTTP)
 # --------------------------------------------------------------------------
 def crest_map() -> dict:
-    """team name -> crest URL (provider-supplied only; empty without a key)."""
+    """team name -> browser-safe crest URL.
+
+    External provider crests are routed through /api/crest (same-origin
+    cache, 7 days) so browser requests are not exposed to burst 429s from
+    Wikimedia/ESPN. Local /static/ URLs stay direct; unsafe or unknown
+    hosts are omitted and the UI uses its monogram fallback."""
     try:
         from database.db import team_crest_map
-        return team_crest_map()
+        return {name: proxied for name, url in team_crest_map().items()
+                if (proxied := _crest_proxy_url(url))}
     except Exception:
         return {}
 
@@ -339,8 +377,9 @@ def _comp_logo_map() -> dict:
     try:
         from database.db import load_competitions
         cdf = load_competitions()
-        return {str(r["name"]): r["logo_url"] for _, r in cdf.iterrows()
-                if r.get("logo_url") not in (None, "")}
+        return {str(r["name"]): proxied for _, r in cdf.iterrows()
+                if r.get("logo_url") not in (None, "")
+                and (proxied := _crest_proxy_url(r["logo_url"]))}
     except Exception:
         return {}
 
@@ -474,6 +513,47 @@ class PredictRequest(BaseModel):
 class TeamRequest(BaseModel):
     league: str = "All"
     team: str
+
+
+@app.get("/api/crest")
+def crest_proxy(url: str, request=None):
+    """Same-origin crest cache (allowlisted hosts only).
+
+    Prevents browsers from making hundreds of direct requests to
+    Wikimedia/ESPN (which rate-limits bursts with HTTP 429). Responses
+    are cached in memory for 7 days and served with long-lived cache
+    headers; upstream failures return 502 so the UI falls back cleanly."""
+    from urllib.parse import urlparse
+    from fastapi.responses import Response
+    import requests as _requests
+    parsed = urlparse(url)
+    if parsed.scheme != "https" or parsed.hostname not in CREST_ALLOWED_HOSTS:
+        raise HTTPException(status_code=400, detail="Crest URL host not allowed")
+    now = time.time()
+    with CREST_PROXY_LOCK:
+        cached = CREST_PROXY_CACHE.get(url)
+        if cached and now - cached[0] < CREST_PROXY_TTL_SECONDS:
+            _, content, content_type = cached
+            return Response(content=content, media_type=content_type,
+                            headers={"Cache-Control": "public, max-age=604800, immutable"})
+    try:
+        upstream = _requests.get(url, headers={
+            "User-Agent": "FootballIntelligence/1.0 (personal project; https://github.com/Revis17/football-intelligence)"
+        }, timeout=20)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Crest fetch failed: {exc}")
+    if upstream.status_code != 200:
+        raise HTTPException(status_code=502, detail=f"Upstream crest returned HTTP {upstream.status_code}")
+    content_type = upstream.headers.get("content-type", "image/png").split(";")[0].strip().lower()
+    if not content_type.startswith("image/"):
+        raise HTTPException(status_code=502, detail="Upstream crest was not an image")
+    content = upstream.content
+    if len(content) > 2_000_000:
+        raise HTTPException(status_code=502, detail="Upstream crest too large")
+    with CREST_PROXY_LOCK:
+        CREST_PROXY_CACHE[url] = (now, content, content_type)
+    return Response(content=content, media_type=content_type,
+                    headers={"Cache-Control": "public, max-age=604800, immutable"})
 
 
 @app.get("/api/health")
@@ -773,11 +853,11 @@ def standings_live(league: str, season: str = "2026-27"):
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"Live standings fetch failed: {exc}")
     crests = crest_map()
-    crests_items = [(name, url, normalize_tokens(name)) for name, url in crests.items()]
+    crests_items = [(name, url, normalize_tokens(name)) for name, url in crests.items()]  # already proxied
     for row in payload["rows"]:
         _tname = row.get("team") or row.get("name") or ""
         row.setdefault("team", _tname)
-        url = crests.get(_tname) or row.get("crest_url")
+        url = crests.get(_tname) or _crest_proxy_url(row.get("crest_url"))
         if not url:
             tt = normalize_tokens(_tname)
             best, best_score = None, 0.0

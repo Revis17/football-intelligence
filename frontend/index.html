@@ -31,6 +31,7 @@
       <button data-view="league" class="nav-item">Standings</button>
       <button data-view="matches" class="nav-item">Match Center</button>
       <button data-view="teamsall" class="nav-item">All Teams</button>
+      <button data-view="following" class="nav-item">☆ Following</button>
       <button data-view="scores" class="nav-item">Correct Score</button>
       <button data-view="goals" class="nav-item">Goals</button>
       <button data-view="montecarlo" class="nav-item">Monte Carlo</button>
@@ -76,6 +77,11 @@
         <div class="card stat"><div class="stat-label">Engine</div><div class="stat-value" style="font-size:19px;padding-top:8px">Poisson × Elo × ML</div><div class="stat-note">ensemble probabilities</div></div>
       </div>
       <div class="ad-slot" id="adDash"></div>
+      <div class="card">
+        <div class="card-head"><h3>☆ Following</h3><span class="hint">your teams · latest results &amp; next fixtures</span>
+          <button class="btn-primary" id="followAddBtn" style="margin-left:auto;padding:8px 16px;font-size:13px" type="button">+ Follow a team</button></div>
+        <div id="followingWrap"><div class="skel" style="height:90px"></div></div>
+      </div>
       <div class="card">
         <div class="card-head"><h3>🔥 Insights — in form right now</h3><span class="hint">across all leagues · last matches in data</span></div>
         <div id="dashInsights"><div class="skel" style="height:120px"></div></div>
@@ -145,6 +151,7 @@
           <label>League<select class="select league-select" id="teamLeague"></select></label>
           <label>Team<select class="select team-select" id="teamSelect"></select></label>
           <button class="btn-primary" id="teamBtn">Analyze</button>
+          <button class="btn-ghost" id="teamFollowBtn" type="button">☆ Follow</button>
         </div>
       </div>
       <div id="teamResult" class="hidden">
@@ -195,6 +202,15 @@
       <div class="card hidden" id="matchDetailCard" style="margin-top:18px">
         <h3>Match detail</h3>
         <div id="matchDetail"></div>
+      </div>
+    </section>
+
+    <!-- FOLLOWING -->
+    <section class="view" id="view-following">
+      <div class="card">
+        <div class="card-head"><h3>☆ Following</h3><span class="hint">saved only in this browser</span>
+          <button class="btn-primary" id="followingAddBtn" style="margin-left:auto;padding:8px 16px;font-size:13px" type="button">+ Follow a team</button></div>
+        <div id="followingWrapFull"><div class="skel" style="height:120px"></div></div>
       </div>
     </section>
 

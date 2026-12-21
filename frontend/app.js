@@ -106,8 +106,8 @@ function avatar(name, cls = "", crestUrl = null) {
   let hash = 0;
   for (const ch of String(name)) hash += ch.charCodeAt(0);
   const bg = AVATAR_GRADS[hash % AVATAR_GRADS.length];
-  const img = crestUrl ? `<img class="crest" src="${esc(crestUrl)}" alt="" loading="lazy" onerror="this.remove()"/>` : "";
-  return `<span class="badge-wrap avatar ${cls}" style="background:${bg}">${esc(initials)}${img}</span>`;
+  const img = crestUrl ? `<img class="crest" src="${esc(crestUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"/>` : "";
+  return `<span class="badge-wrap avatar ${cls}${crestUrl ? " has-crest" : ""}" style="background:${bg}">${esc(initials)}${img}</span>`;
 }
 function crestOf(name) {
   return (META && META.team_crests && META.team_crests[name]) || null;
@@ -300,6 +300,7 @@ const VIEW_TITLES = {
   team: ["Team Analysis", "Form, splits and efficiency."],
   league: ["Standings", "Latest-season tables across Europe."],
   matches: ["Match Center", "Completed, live and upcoming — tap a match for full detail."],
+  following: ["Following", "Your teams, your view — saved in this browser."],
   teamsall: ["All Teams", "Every club in the database — tap a team for its profile."],
   montecarlo: ["Monte Carlo Lab", "Seeded simulation of your fixture."],
   players: ["Player Statistics", "Only shown when a player provider supplies verified data."],
@@ -494,7 +495,8 @@ async function loadTeam() {
     $("teamHero").innerHTML =
       `<div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">${avatar(team, "avatar-lg", t.crest_url)}` +
       `<div><div style="font-size:24px;font-weight:800;letter-spacing:-.02em">${esc(team)}</div>` +
-      `<div class="muted">${esc(league)} · Elo ${t.elo ? Math.round(t.elo) : "—"} · played ${t.played ?? "—"}</div></div>` +
+      `<div class="muted">${esc(league)} · Elo ${t.elo ? Math.round(t.elo) : "—"} · played ${t.played ?? "—"}</div>` +
+      `<button class="btn-ghost follow-star ${isFollowing(team) ? "following" : ""}" data-follow-star="${esc(team)}" type="button">${isFollowing(team) ? "★ Following" : "☆ Follow"}</button></div>` +
       `<div style="margin-left:auto;text-align:right"><div class="muted" style="font-size:11px;font-weight:700;letter-spacing:.08em">LAST 5</div>` +
       `<div class="form-pills" style="margin:6px 0 0">${formPills(f5.form)}</div></div></div>`;
     $("teamCards").innerHTML = [
@@ -734,6 +736,7 @@ async function loadAllTeams() {
          ${avatar(t.name, "avatar-lg", t.crest_url)}
          <div class="tc-name">${esc(t.name)}</div>
          <div class="tc-meta">${esc(t.league || "—")}<br/>${esc(t.country || "—")} · ${t.played ?? 0} matches in data${t.stadium ? "<br/>🏟 " + esc(t.stadium) : ""}</div>
+         <button class="btn-ghost follow-star ${isFollowing(t.name) ? "following" : ""}" data-follow-star="${esc(t.name)}" type="button">${isFollowing(t.name) ? "★ Following" : "☆ Follow"}</button>
        </div>`).join("")
       : '<div class="muted">No teams match these filters.</div>';
   } catch (err) { setError($("teamsGrid"), err); }
@@ -837,6 +840,84 @@ async function loadCrypto() {
   } catch (e) { setError($("cryptoCoins"), e); }
 }
 
+/* ---------------- following (favourites, browser-local) ---------------- */
+const FOLLOW_KEY = "fi_following_teams";
+function loadFollowed() {
+  try { const v = JSON.parse(localStorage.getItem(FOLLOW_KEY) || "[]"); return Array.isArray(v) ? v.filter(x => typeof x === "string" && x.trim()) : []; }
+  catch (e) { return []; }
+}
+function saveFollowed(list) { try { localStorage.setItem(FOLLOW_KEY, JSON.stringify(list)); } catch (e) { /* private mode */ } }
+function isFollowing(team) { return loadFollowed().includes(team); }
+function toggleFollow(team) {
+  const list = loadFollowed();
+  const next = list.includes(team) ? list.filter(t => t !== team) : [...list, team];
+  saveFollowed(next);
+  toast(next.includes(team) ? "Following " + team : "Removed " + team + " from Following");
+  syncFollowButtons();
+  renderFollowing().catch(console.error);
+  return next.includes(team);
+}
+function syncFollowButtons() {
+  document.querySelectorAll("[data-follow-star]").forEach(b => {
+    const on = isFollowing(b.dataset.followStar);
+    b.textContent = on ? "\u2605 Following" : "\u2606 Follow";
+    b.classList.toggle("following", on);
+  });
+  const team = $("teamSelect") ? $("teamSelect").value : "";
+  const btn = $("teamFollowBtn");
+  if (btn && team) {
+    const on = isFollowing(team);
+    btn.textContent = on ? "\u2605 Following" : "\u2606 Follow";
+    btn.classList.toggle("following", on);
+  }
+}
+async function promptFollowTeam() {
+  const picked = (META && META.teams && META.teams[0]) ? META.teams[0] : "";
+  const name = prompt("Type a team name to follow (e.g. Arsenal FC):", picked);
+  if (!name || !name.trim()) return;
+  const trimmed = name.trim();
+  const hit = ((META && META.teams) || []).find(t => t.toLowerCase() === trimmed.toLowerCase());
+  if (!hit) { toast("Team not found in database: " + trimmed, "err"); return; }
+  if (isFollowing(hit)) { toast(hit + " is already followed"); return; }
+  toggleFollow(hit);
+}
+async function followCardHTML(team) {
+  const crest = crestOf(team);
+  let latest = '<span class="muted">no matches yet</span>';
+  let next = '<span class="muted">no upcoming fixture in data</span>';
+  try {
+    const done = await api("/api/match-center?league=All&status=completed&limit=400");
+    const mine = (done.matches || []).filter(m => m.home === team || m.away === team);
+    if (mine.length) {
+      const m = mine[0];
+      latest = "<b>" + esc(m.score) + "</b> <span class=\"muted\">" + esc(m.home) + " vs " + esc(m.away) + " \u00b7 " + esc(m.date) + "</span>";
+    }
+  } catch (e) { /* keep fallbacks */ }
+  try {
+    const up = await api("/api/match-center?league=All&status=upcoming&limit=400");
+    const mine = (up.matches || []).filter(m => m.home === team || m.away === team);
+    if (mine.length) {
+      const m = mine[mine.length - 1];
+      next = '<span class="muted">Next:</span> ' + esc(m.home) + " vs " + esc(m.away) + " \u00b7 " + esc(m.date);
+    }
+  } catch (e) { /* keep fallbacks */ }
+  return '<div class="follow-row" data-follow-team="' + esc(team) + '" title="Open profile">' + avatar(team, "", crest)
+    + '<span><b>' + esc(team) + '</b><br/><span class="muted">Last: ' + latest + '</span><br/>' + next + '</span>'
+    + '<button class="follow-next" data-unfollow="' + esc(team) + '" aria-label="Unfollow ' + esc(team) + '">\u00d7</button></div>';
+}
+async function renderFollowing() {
+  const list = loadFollowed();
+  const targets = [$("followingWrap"), $("followingWrapFull")].filter(Boolean);
+  if (!list.length) {
+    const empty = '<div class="muted">No teams followed yet. Use <b>+ Follow a team</b>, or star a team from its profile.</div>';
+    targets.forEach(el => { el.innerHTML = empty; });
+    return;
+  }
+  const cards = [];
+  for (const team of list) cards.push(await followCardHTML(team));
+  const html = cards.join("");
+  targets.forEach(el => { el.innerHTML = html; });
+}
 /* ---------------- init ---------------- */
 async function init() {
   renderSponsors();
@@ -901,6 +982,17 @@ async function init() {
   });
 
   $("teamBtn").addEventListener("click", loadTeam);
+  $("teamFollowBtn")?.addEventListener("click", () => { const t = $("teamSelect").value; if (t) toggleFollow(t); });
+  $("teamSelect")?.addEventListener("change", syncFollowButtons);
+  $("followAddBtn")?.addEventListener("click", promptFollowTeam);
+  document.addEventListener("click", (e) => {
+    const star = e.target.closest("[data-follow-star]");
+    if (star) { e.stopPropagation(); toggleFollow(star.dataset.followStar); return; }
+    const unf = e.target.closest("[data-unfollow]");
+    if (unf) { e.stopPropagation(); toggleFollow(unf.dataset.unfollow); return; }
+    const row = e.target.closest("[data-follow-team]");
+    if (row) openTeamProfile(row.dataset.followTeam).catch(err => toast(err.message || "Team not found", "err"));
+  });
   $("predDl").addEventListener("click", downloadPredictionCsv);
   $("leagueSeason").addEventListener("change", () => loadLeagueView().catch(console.error));
   $("leagueAsOf").addEventListener("change", () => loadLeagueView().catch(console.error));
@@ -910,6 +1002,7 @@ async function init() {
     loadLeagueView().catch(console.error);
   });
   loadInsights().catch(console.error);
+  syncFollowButtons();
 
   $("scoreBtn").addEventListener("click", () =>
     runPredict($("scoreLeague"), $("scoreHome"), $("scoreAway"), $("scoreBtn"), (p) => {

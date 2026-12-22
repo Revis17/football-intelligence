@@ -337,65 +337,6 @@ async function loadCompStrip() {
   } catch (e) { host.innerHTML = ""; }
 }
 
-let DS_IDX = 0, DS_TIMER = null;
-function dsGo(i) {
-  const track = $("dsTrack"); if (!track) return;
-  const slides = track.children;
-  const n = slides.length;
-  if (!n) return;
-  DS_IDX = ((i % n) + n) % n;
-  const slide = slides[DS_IDX];
-  if (slide) track.scrollTo({ left: slide.offsetLeft - 20, behavior: "smooth" });
-  document.querySelectorAll("#dsDots .ds-dot").forEach((d, k) => d.classList.toggle("active", k === DS_IDX));
-}
-function dsNearest() {
-  const track = $("dsTrack"); if (!track || !track.children.length) return 0;
-  let best = 0, bestDist = Infinity;
-  for (let i = 0; i < track.children.length; i++) {
-    const dist = Math.abs(track.children[i].offsetLeft - 20 - track.scrollLeft);
-    if (dist < bestDist) { bestDist = dist; best = i; }
-  }
-  return best;
-}
-function dsSyncDots() {
-  DS_IDX = dsNearest();
-  document.querySelectorAll("#dsDots .ds-dot").forEach((d, k) => d.classList.toggle("active", k === DS_IDX));
-}
-function dsAuto() {
-  if (DS_TIMER) clearInterval(DS_TIMER);
-  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  DS_TIMER = setInterval(() => { if ($("view-dashboard").classList.contains("active")) dsGo(DS_IDX + 1); }, 4500);
-}
-async function loadDashboardSlider() {
-  const track = $("dsTrack"); if (!track) return;
-  const dots = $("dsDots");
-  dots.innerHTML = "";
-  for (let i = 0; i < track.children.length; i++) {
-    const b = document.createElement("button"); b.type = "button"; b.className = "ds-dot" + (i === 0 ? " active" : "");
-    b.setAttribute("aria-label", "Go to slide " + (i + 1));
-    b.addEventListener("click", () => { dsGo(i); dsAuto(); });
-    dots.appendChild(b);
-  }
-  $("dsPrev")?.addEventListener("click", () => { dsGo(DS_IDX - 1); dsAuto(); });
-  $("dsNextBtn")?.addEventListener("click", () => { dsGo(DS_IDX + 1); dsAuto(); });
-  try {
-    const d = await api("/api/insights");
-    const hot = (d.hottest_form || []).slice(0, 3);
-    $("dsForm").innerHTML = hot.length ? hot.map(r => '<div class="score-row" style="border:none;padding:3px 0">' + avatar(r.team, "", r.crest_url) + '<span>' + esc(r.team) + ' <span class="muted">· ' + esc(r.league) + '</span></span><b>' + esc(r.detail) + '</b></div>').join("") : '<span class="muted">No data</span>';
-  } catch (e) { const el = $("dsForm"); if (el) el.innerHTML = '<span class="muted">Unavailable</span>'; }
-  try {
-    const up = await api("/api/match-center?league=All&status=upcoming&limit=30");
-    const ms = (up.matches || []).slice(0, 3);
-    $("dsNext").innerHTML = ms.length ? ms.map(m => '<div class="score-row" style="border:none;padding:3px 0">' + avatar(m.home, "", m.home_crest) + '<span>' + esc(m.home) + ' vs ' + esc(m.away) + '</span><b>' + esc(m.date) + '</b></div>').join("") : '<span class="muted">No upcoming fixtures in data</span>';
-  } catch (e) { const el = $("dsNext"); if (el) el.innerHTML = '<span class="muted">Unavailable</span>'; }
-  track.addEventListener("scroll", () => {
-    window._dsScrollRaf = window._dsScrollRaf || 0;
-    if (window._dsScrollRaf) return;
-    window._dsScrollRaf = requestAnimationFrame(() => { window._dsScrollRaf = 0; dsSyncDots(); });
-  }, { passive: true });
-  dsGo(0); dsAuto();
-}
-
 async function loadDashboard() {
   const league = $("dashLeague").value;
   await fillTeams(league, $("dashTeam"), $("dashTeam").value);
@@ -1024,8 +965,6 @@ async function init() {
   $("chipMatches").textContent = `${META.matches.toLocaleString()} matches`;
   $("chipLeagues").textContent = `${META.leagues.length} leagues`;
   $("statMatches").textContent = META.matches.toLocaleString();
-  const _dsM = $("dsMatches"); if (_dsM) _dsM.textContent = META.matches.toLocaleString();
-  const _dsN = $("dsMatchesNote"); if (_dsN) _dsN.textContent = `${META.leagues.length} European competitions · ${META.teams.length} clubs tracked`;
   $("statReal").textContent = META.real_matches.toLocaleString();
   $("statLeagues").textContent = META.leagues.length;
   $("statTeams").textContent = META.teams.length;
@@ -1095,7 +1034,6 @@ async function init() {
     loadLeagueView().catch(console.error);
   });
   loadInsights().catch(console.error);
-  loadDashboardSlider().catch(console.error);
   loadCompStrip().catch(console.error);
   syncFollowButtons();
 

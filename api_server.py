@@ -1031,6 +1031,96 @@ def run_sync(req: SyncRequest, _guard=Depends(require_token)):
     return {"status": "done", "source": req.source, "details": details}
 
 
+
+
+# --------------------------------------------------------------------------
+# News (public RSS: BBC Sport + Guardian Football; cached 15 min)
+# --------------------------------------------------------------------------
+NEWS_FEEDS = [
+    ("BBC Sport", "https://feeds.bbci.co.uk/sport/football/rss.xml"),
+    ("The Guardian Football", "https://www.theguardian.com/football/rss"),
+]
+NEWS_CACHE: dict = {"ts": 0.0, "data": None}
+NEWS_TTL_SECONDS = 900
+
+
+def _parse_rss(xml_bytes: bytes, source: str, limit: int = 25) -> list[dict]:
+    import html as _html
+    import re as _re
+    import xml.etree.ElementTree as _ET
+    from email.utils import parsedate_to_datetime
+    root = _ET.fromstring(xml_bytes)
+    out = []
+    for item in root.findall(".//item")[:50]:
+        title = (item.findtext("title") or "").strip()
+        link = (item.findtext("link") or "").strip()
+        desc_raw = (item.findtext("description") or "")
+        desc = _re.sub(r"<[^>]+>", " ", _html.unescape(desc_raw))
+        desc = _re.sub(r"\s+", " ", desc).strip()
+        published = ""
+        raw_date = (item.findtext("pubDate") or "").strip()
+        if raw_date:
+            try:
+                dt = parsedate_to_datetime(raw_date)
+                if dt is not None:
+                    if dt.tzinfo is None:
+                        from datetime import timezone as _tz
+                        dt = dt.replace(tzinfo=_tz.utc)
+                    published = dt.astimezone().isoformat(timespec="minutes")
+            except Exception:
+                published = raw_date
+        if title and link:
+            out.append({"title": title, "link": link, "description": desc[:280],
+                        "published": published, "source": source})
+        if len(out) >= limit:
+            break
+    return out
+
+
+def build_news(limit: int = 30) -> dict:
+    now = time.time()
+    if NEWS_CACHE["data"] is not None and now - NEWS_CACHE["ts"] < NEWS_TTL_SECONDS:
+        items = NEWS_CACHE["data"]["items"][:limit]
+        return {"items": items, "sources": NEWS_CACHE["data"]["sources"],
+                "fetched_at": NEWS_CACHE["data"]["fetched_at"],
+                "note": "cached (refreshes every 15 minutes)"}
+    import requests as _requests
+    from datetime import datetime, timezone
+    items: list[dict] = []
+    sources_ok: list[str] = []
+    for source_name, url in NEWS_FEEDS:
+        try:
+            resp = _requests.get(url, headers={
+                "User-Agent": "FootballIntelligence/1.0 (personal project; https://github.com/Revis17/football-intelligence)"}, timeout=25)
+            if resp.status_code != 200:
+                continue
+            parsed = _parse_rss(resp.content, source_name, limit=20)
+        except Exception:
+            continue
+        if parsed:
+            items.extend(parsed)
+            sources_ok.append(source_name)
+    seen = set()
+    unique = []
+    for it in items:
+        key = it["link"]
+        if key not in seen:
+            seen.add(key)
+            unique.append(it)
+    unique.sort(key=lambda x: x.get("published", ""), reverse=True)
+    payload = {"items": unique[:limit], "sources": sources_ok,
+               "fetched_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+               "note": "Headlines link to the publisher's article. Refreshes every 15 minutes."}
+    NEWS_CACHE["ts"] = now
+    NEWS_CACHE["data"] = payload
+    return payload
+
+
+@app.get("/api/news")
+def news(limit: int = 30):
+    return build_news(limit=max(1, min(limit, 60)))
+
+
 # static assets (logo) then the premium frontend at /
 app.mount("/static", StaticFiles(directory=str(ROOT / "static")), name="static")
 app.mount("/", StaticFiles(directory=str(ROOT / "frontend"), html=True), name="frontend")

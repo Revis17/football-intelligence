@@ -39,6 +39,7 @@
       <button data-view="models" class="nav-item">Models</button>
       <button data-view="api" class="nav-item">API &amp; Sync</button>
       <button data-view="data" class="nav-item">Data</button>
+      <button data-view="news" class="nav-item">📰 Lajme</button>
       <button data-view="support" class="nav-item">♥ Support</button>
     </nav>
     <div class="top-actions">
@@ -354,6 +355,15 @@
         <p class="muted">Add more data anytime: run <code>python scripts/import_openfootball.py</code> for
         UCL/UEL/UECL + 26 more leagues, or import any CSV (football-data.co.uk format supported)
         from the Streamlit app's Historical Database page. The database stays on this device only.</p>
+      </div>
+    </section>
+
+    <!-- NEWS -->
+    <section class="view" id="view-news">
+      <div class="card">
+        <div class="card-head"><h3>📰 Lajmet e fundit</h3><span class="hint" id="newsMeta">BBC Sport · The Guardian</span>
+          <button class="btn-primary" id="newsRefreshBtn" style="margin-left:auto;padding:8px 16px;font-size:13px" type="button">↻ Rifresko</button></div>
+        <div id="newsWrap"><div class="skel" style="height:200px"></div></div>
       </div>
     </section>
 

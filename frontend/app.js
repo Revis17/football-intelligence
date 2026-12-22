@@ -301,6 +301,7 @@ const VIEW_TITLES = {
   league: ["Standings", "Latest-season tables across Europe."],
   matches: ["Match Center", "Completed, live and upcoming — tap a match for full detail."],
   following: ["Following", "Your teams, your view — saved in this browser."],
+  news: ["Lajme", "Titujt e fundit nga BBC Sport dhe The Guardian."],
   teamsall: ["All Teams", "Every club in the database — tap a team for its profile."],
   montecarlo: ["Monte Carlo Lab", "Seeded simulation of your fixture."],
   players: ["Player Statistics", "Only shown when a player provider supplies verified data."],
@@ -932,6 +933,23 @@ async function renderFollowing() {
   const html = cards.join("");
   targets.forEach(el => { el.innerHTML = html; });
 }
+async function loadNews() {
+  const btn = $("newsRefreshBtn");
+  if (btn) setLoading(btn, "Duke ngarkuar…");
+  try {
+    const d = await api("/api/news?limit=30");
+    const items = d.items || [];
+    $("newsMeta").textContent = (d.sources || []).join(" · ") + " · " + (d.fetched_at || "").replace("T", " ").slice(0, 16) + " UTC";
+    $("newsWrap").innerHTML = items.length ? items.map(n =>
+      '<a class="news-item" href="' + esc(n.link) + '" target="_blank" rel="noopener noreferrer">'
+      + '<div class="news-title">' + esc(n.title) + '</div>'
+      + (n.description ? '<div class="news-desc">' + esc(n.description) + '</div>' : "")
+      + '<div class="news-meta"><span class="news-src">' + esc(n.source) + '</span><span>' + esc((n.published || "").replace("T", " ").slice(0, 16)) + '</span><span style="margin-left:auto">Lexo artikullin ↗</span></div></a>'
+    ).join("") : '<div class="muted">Nuk ka lajme tani. Provo prapë pas pak.</div>';
+  } catch (e) { setError($("newsWrap"), e); }
+  finally { if (btn) clearLoading(btn); }
+}
+
 /* ---------------- init ---------------- */
 async function init() {
   renderSponsors();
@@ -1113,6 +1131,8 @@ async function init() {
   // initial loads for expansion views
   loadPlayers().catch(console.error);
   loadCrypto().catch(console.error);
+  loadNews().catch(console.error);
+  $("newsRefreshBtn")?.addEventListener("click", () => loadNews().catch(console.error));
   $("invoiceBtn").addEventListener("click", async () => {
     const btn = $("invoiceBtn"); setLoading(btn, "Creating invoice…");
     try {

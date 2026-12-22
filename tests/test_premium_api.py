@@ -180,6 +180,30 @@ def test_crest_proxy_allowlist_and_cache(monkeypatch):
     assert srv._crest_proxy_url("/static/logo-512.png") == "/static/logo-512.png"
 
 
+def test_news_parser_and_endpoint(monkeypatch):
+    import api_server as srv
+    srv.NEWS_CACHE["data"] = None
+    srv.NEWS_CACHE["ts"] = 0.0
+    xml = b"""<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel>
+    <item><title>Test &amp; Headline</title><link>https://example.com/a</link>
+    <description>&lt;b&gt;Bold&lt;/b&gt; summary</description>
+    <pubDate>Tue, 22 Dec 2026 15:33:06 GMT</pubDate></item>
+    </channel></rss>"""
+    items = srv._parse_rss(xml, "BBC Sport")
+    assert items[0]["title"] == "Test & Headline"
+    assert items[0]["description"] == "Bold summary"
+    assert items[0]["source"] == "BBC Sport"
+    # endpoint uses cache + graceful empty state when feeds fail
+    class _Resp:
+        status_code = 200
+        content = xml
+    import requests as _rq
+    monkeypatch.setattr(_rq, "get", lambda url, **kw: _Resp())
+    from fastapi.testclient import TestClient
+    payload = TestClient(srv.app, raise_server_exceptions=False).get("/api/news?limit=5").json()
+    assert payload["items"] and payload["sources"]
+
+
 def test_http_health_meta_and_frontend():
     from fastapi.testclient import TestClient
     client = TestClient(api_server.app, raise_server_exceptions=False)

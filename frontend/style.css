@@ -276,7 +276,6 @@ canvas{width:100%}
 .card{box-shadow:0 10px 34px rgba(0,0,0,.26), inset 0 1px 0 rgba(255,255,255,.05)}
 .card:hover{border-color:rgba(148,163,184,.24)}
 .nav-item:focus-visible,.btn-primary:focus-visible,.btn-ghost:focus-visible,.seg-btn:focus-visible{outline:2px solid rgba(124,108,255,.7); outline-offset:2px}
-@media (prefers-reduced-motion: reduce){*{animation:none !important; transition:none !important; scroll-behavior:auto !important}}
 .h2h-row{display:flex; align-items:center; gap:11px; padding:8px 0; border-bottom:1px solid rgba(148,163,184,.09); font-size:13.5px}
 .h2h-row:last-child{border-bottom:none}
 .h2h-row .muted{margin-left:6px}

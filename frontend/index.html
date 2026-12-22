@@ -35,13 +35,18 @@
       <button data-view="following" class="nav-item">☆ Following</button>
       <button data-view="scores" class="nav-item">Correct Score</button>
       <button data-view="goals" class="nav-item">Goals</button>
-      <button data-view="montecarlo" class="nav-item">Monte Carlo</button>
-      <button data-view="players" class="nav-item">Players</button>
-      <button data-view="models" class="nav-item">Models</button>
-      <button data-view="api" class="nav-item">API &amp; Sync</button>
-      <button data-view="data" class="nav-item">Data</button>
-      <button data-view="support" class="nav-item">♥ Support</button>
+      <span class="nav-more-wrap">
+        <button type="button" class="nav-item" id="navMoreBtn" aria-haspopup="true" aria-expanded="false">More ▾</button>
+      </span>
     </nav>
+    <span class="nav-more-menu" id="navMoreMenu" role="menu">
+      <button data-view="montecarlo" class="nav-item" role="menuitem">Monte Carlo</button>
+      <button data-view="players" class="nav-item" role="menuitem">Players</button>
+      <button data-view="models" class="nav-item" role="menuitem">Models</button>
+      <button data-view="api" class="nav-item" role="menuitem">API &amp; Sync</button>
+      <button data-view="data" class="nav-item" role="menuitem">Data</button>
+      <button data-view="support" class="nav-item" role="menuitem">♥ Support</button>
+    </span>
     <div class="top-actions">
       <span class="db-pill" id="dbPill">● loading…</span>
       <button class="kbd-btn" id="paletteBtn" title="Quick search (Ctrl/Cmd+K)">⌘K</button>

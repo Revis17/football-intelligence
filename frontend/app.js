@@ -316,7 +316,9 @@ const VIEW_TITLES = {
 };
 function showView(name) {
   document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
-  $("view-" + name).classList.add("active");
+  const target = $("view-" + name);
+  if (!target) { console.warn("showView: missing view", name); return; }
+  target.classList.add("active");
   document.querySelectorAll(".nav-item").forEach(b => b.classList.toggle("active", b.dataset.view === name));
   const [t, s] = VIEW_TITLES[name] || [name, ""];
   $("viewTitle").textContent = t; $("viewSub").textContent = s;
@@ -974,16 +976,17 @@ async function init() {
   $("teamsLeague").insertAdjacentHTML("afterbegin", '<option value="">All leagues</option>');
   $("teamsLeague").value = "";
 
-  wireCascade($("dashLeague"), [[$("dashTeam"), true]], () => loadDashboard().catch(console.error));
-  wireCascade($("predLeague"), [[$("predHome"), false], [$("predAway"), false]]);
-  wireCascade($("teamLeague"), [[$("teamSelect"), false]]);
-  wireCascade($("leagueViewSelect"), [], () => loadLeagueView().catch(console.error));
-  wireCascade($("matchesLeague"), [[$("matchesTeam"), false]], () => loadMatches().catch(console.error));
-  wireCascade($("scoreLeague"), [[$("scoreHome"), false], [$("scoreAway"), false]]);
-  wireCascade($("goalsLeague"), [[$("goalsHome"), false], [$("goalsAway"), false]]);
-  wireCascade($("modelLeague"), []);
-  wireCascade($("mcLeague"), [[$("mcHome"), false], [$("mcAway"), false]]);
-  wireCascade($("teamsLeague"), [], () => loadAllTeams().catch(console.error));
+  const safeWire = (fn) => { try { fn(); } catch (e) { console.warn("wireCascade skipped:", e && e.message); } };
+  safeWire(() => wireCascade($("dashLeague"), [[$("dashTeam"), true]], () => loadDashboard().catch(console.error)));
+  safeWire(() => wireCascade($("predLeague"), [[$("predHome"), false], [$("predAway"), false]]));
+  safeWire(() => wireCascade($("teamLeague"), [[$("teamSelect"), false]]));
+  safeWire(() => wireCascade($("leagueViewSelect"), [], () => loadLeagueView().catch(console.error)));
+  safeWire(() => wireCascade($("matchesLeague"), [[$("matchesTeam"), false]], () => loadMatches().catch(console.error)));
+  safeWire(() => wireCascade($("scoreLeague"), [[$("scoreHome"), false], [$("scoreAway"), false]]));
+  safeWire(() => wireCascade($("goalsLeague"), [[$("goalsHome"), false], [$("goalsAway"), false]]));
+  safeWire(() => wireCascade($("modelLeague"), []));
+  safeWire(() => wireCascade($("mcLeague"), [[$("mcHome"), false], [$("mcAway"), false]]));
+  safeWire(() => wireCascade($("teamsLeague"), [], () => loadAllTeams().catch(console.error)));
 
   for (const sel of document.querySelectorAll(".league-select")) {
     sel.dispatchEvent(new Event("change"));
@@ -998,8 +1001,16 @@ async function init() {
         `<div class="score-row"><span>${esc(k)}</span><span class="pb-track" style="max-width:280px"><span class="pb-fill pb-home" style="display:block;width:${Math.round(v / maxC * 100)}%"></span></span><b>${v.toLocaleString()}</b></div>`).join("")
     : '<div class="muted">No data yet.</div>';
 
-  document.querySelectorAll(".nav-item").forEach(b =>
-    b.addEventListener("click", () => showView(b.dataset.view)));
+  document.querySelectorAll(".nav-item[data-view]").forEach(b =>
+    b.addEventListener("click", () => { showView(b.dataset.view); $("navMoreMenu")?.classList.remove("open"); $("navMoreBtn")?.setAttribute("aria-expanded", "false"); }));
+  $("navMoreBtn")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const menu = $("navMoreMenu"); const open = menu.classList.toggle("open");
+    $("navMoreBtn").setAttribute("aria-expanded", String(open));
+  });
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest(".nav-more-wrap") && !e.target.closest("#navMoreMenu")) { $("navMoreMenu")?.classList.remove("open"); $("navMoreBtn")?.setAttribute("aria-expanded", "false"); }
+  });
 
   $("predBtn").addEventListener("click", () => {
     const oh = parseFloat($("oddsHome").value), ox = parseFloat($("oddsDraw").value), oa = parseFloat($("oddsAway").value);
@@ -1177,5 +1188,20 @@ async function init() {
     if ($("view-dashboard").classList.contains("active")) loadDashboard().catch(() => {});
   });
 }
+
+document.addEventListener("DOMContentLoaded", () => {
+  const menu = $("navMoreMenu"); const btn = $("navMoreBtn");
+  if (!menu || !btn) return;
+  btn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const open = menu.classList.toggle("open");
+    btn.setAttribute("aria-expanded", String(open));
+  });
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest(".nav-more-wrap") && !e.target.closest("#navMoreMenu")) {
+      menu.classList.remove("open"); btn.setAttribute("aria-expanded", "false");
+    }
+  });
+});
 
 init();

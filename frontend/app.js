@@ -1002,11 +1002,12 @@ async function init() {
     : '<div class="muted">No data yet.</div>';
 
   document.querySelectorAll(".nav-item[data-view]").forEach(b =>
-    b.addEventListener("click", () => { showView(b.dataset.view); $("navMoreMenu")?.classList.remove("open"); $("navMoreBtn")?.setAttribute("aria-expanded", "false"); $("navMoreBtn")?.setAttribute("aria-expanded", "false"); }));
+    b.addEventListener("click", () => { showView(b.dataset.view); $("navMoreMenu")?.classList.remove("open"); $("navMoreBtn")?.setAttribute("aria-expanded", "false"); }));
   $("navMoreBtn")?.addEventListener("click", (e) => {
     e.stopPropagation();
-    const menu = $("navMoreMenu"); const open = menu.classList.toggle("open");
-    $("navMoreBtn").setAttribute("aria-expanded", String(open));
+    const menu = $("navMoreMenu"); if (!menu) return;
+    menu.classList.add("open");
+    $("navMoreBtn").setAttribute("aria-expanded", "true");
   });
   document.addEventListener("click", (e) => {
     if (!e.target.closest(".nav-more-wrap") && !e.target.closest("#navMoreMenu")) { $("navMoreMenu")?.classList.remove("open"); $("navMoreBtn")?.setAttribute("aria-expanded", "false"); }

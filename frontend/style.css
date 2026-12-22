@@ -239,6 +239,22 @@ canvas{width:100%}
 .foot-link{background:none;border:none;color:#A5B4FC;font:inherit;font-size:12px;cursor:pointer;padding:0}
 .foot-link:hover{text-decoration:underline}
 .results-scroll{max-height:440px; overflow-y:auto; padding-right:4px}
+/* dashboard slider */
+.dash-slider{position:relative; overflow:hidden; border-radius:var(--r-lg); border:1px solid var(--line); margin-bottom:18px; background:linear-gradient(130deg, rgba(124,108,255,.16), rgba(34,211,238,.07) 60%, rgba(255,255,255,.02)); box-shadow:0 14px 44px rgba(0,0,0,.30)}
+.ds-track{display:flex; transition:transform .6s cubic-bezier(.22,1,.36,1)}
+.ds-slide{flex:0 0 100%; padding:22px 26px 30px; min-height:118px}
+.ds-eyebrow{font-size:10.5px; font-weight:800; letter-spacing:.14em; color:#C4B5FD}
+.ds-big{font-size:clamp(30px,4vw,44px); font-weight:800; letter-spacing:-.02em; color:#fff; line-height:1.1; margin-top:6px}
+.ds-sub{color:var(--muted); font-size:13px; margin-top:4px}
+.ds-list{display:flex; flex-direction:column; gap:6px; margin-top:10px; font-size:13.5px}
+.ds-list .muted{font-size:12px}
+.ds-arrow{position:absolute; top:auto; bottom:8px; transform:none; width:30px; height:30px; border-radius:50%; border:1px solid var(--line); background:rgba(7,10,18,.55); color:#fff; font-size:19px; cursor:pointer; z-index:2; display:flex; align-items:center; justify-content:center}
+.ds-arrow:hover{border-color:rgba(165,180,252,.55)}
+.ds-prev{left:12px}.ds-next{right:12px}
+.ds-dots{position:absolute; left:0; right:0; bottom:10px; display:flex; gap:7px; justify-content:center}
+.ds-dot{width:8px; height:8px; border-radius:99px; border:none; background:rgba(255,255,255,.25); cursor:pointer; padding:0; transition:all .25s}
+.ds-dot.active{width:24px; background:var(--grad)}
+@media (prefers-reduced-motion: reduce){.ds-track{transition:none}}
 .news-compact .card-head h3{font-size:15px}
 .news-compact .card-head .hint{font-size:11px}
 .news-compact .btn-primary{font-size:12px; padding:7px 14px}

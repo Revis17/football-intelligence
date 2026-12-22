@@ -26,7 +26,7 @@
     </div>
     <nav class="navpill" id="mainNav">
       <button data-view="dashboard" class="nav-item active">Dashboard</button>
-      <button data-view="news" class="nav-item">📰 Lajme</button>
+      <button data-view="news" class="nav-item">📰 News</button>
       <button data-view="predictor" class="nav-item">Predictor</button>
       <button data-view="team" class="nav-item">Teams</button>
       <button data-view="league" class="nav-item">Standings</button>
@@ -66,6 +66,26 @@
 
     <!-- DASHBOARD -->
     <section class="view active" id="view-dashboard">
+      <div class="dash-slider" id="dashSlider" aria-label="Dashboard highlights">
+        <div class="ds-track" id="dsTrack">
+          <div class="ds-slide ds-hero">
+            <div class="ds-eyebrow">MATCHES INTELLIGENCE</div>
+            <div class="ds-big" id="dsMatches">—</div>
+            <div class="ds-sub" id="dsMatchesNote">real historical results across Europe</div>
+          </div>
+          <div class="ds-slide">
+            <div class="ds-eyebrow">🔥 IN FORM RIGHT NOW</div>
+            <div id="dsForm" class="ds-list">Loading…</div>
+          </div>
+          <div class="ds-slide">
+            <div class="ds-eyebrow">📅 UP NEXT</div>
+            <div id="dsNext" class="ds-list">Loading…</div>
+          </div>
+        </div>
+        <button class="ds-arrow ds-prev" id="dsPrev" type="button" aria-label="Previous slide">‹</button>
+        <button class="ds-arrow ds-next" id="dsNextBtn" type="button" aria-label="Next slide">›</button>
+        <div class="ds-dots" id="dsDots"></div>
+      </div>
       <div class="bento">
         <div class="card stat bento-hero">
           <div class="stat-label">Matches intelligence</div>
@@ -361,8 +381,8 @@
     <!-- NEWS -->
     <section class="view news-compact" id="view-news">
       <div class="card">
-        <div class="card-head"><h3>📰 Lajmet e fundit</h3><span class="hint" id="newsMeta">BBC Sport · The Guardian</span>
-          <button class="btn-primary" id="newsRefreshBtn" style="margin-left:auto;padding:8px 16px;font-size:13px" type="button">↻ Rifresko</button></div>
+        <div class="card-head"><h3>📰 Latest News</h3><span class="hint" id="newsMeta">BBC Sport · The Guardian</span>
+          <button class="btn-primary" id="newsRefreshBtn" style="margin-left:auto;padding:8px 16px;font-size:13px" type="button">↻ Refresh</button></div>
         <div id="newsWrap"><div class="skel" style="height:200px"></div></div>
       </div>
     </section>

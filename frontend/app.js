@@ -340,9 +340,25 @@ async function loadCompStrip() {
 let DS_IDX = 0, DS_TIMER = null;
 function dsGo(i) {
   const track = $("dsTrack"); if (!track) return;
-  const n = track.children.length;
+  const slides = track.children;
+  const n = slides.length;
+  if (!n) return;
   DS_IDX = ((i % n) + n) % n;
-  track.style.transform = "translateX(-" + (DS_IDX * 100) + "%)";
+  const slide = slides[DS_IDX];
+  if (slide) track.scrollTo({ left: slide.offsetLeft - 20, behavior: "smooth" });
+  document.querySelectorAll("#dsDots .ds-dot").forEach((d, k) => d.classList.toggle("active", k === DS_IDX));
+}
+function dsNearest() {
+  const track = $("dsTrack"); if (!track || !track.children.length) return 0;
+  let best = 0, bestDist = Infinity;
+  for (let i = 0; i < track.children.length; i++) {
+    const dist = Math.abs(track.children[i].offsetLeft - 20 - track.scrollLeft);
+    if (dist < bestDist) { bestDist = dist; best = i; }
+  }
+  return best;
+}
+function dsSyncDots() {
+  DS_IDX = dsNearest();
   document.querySelectorAll("#dsDots .ds-dot").forEach((d, k) => d.classList.toggle("active", k === DS_IDX));
 }
 function dsAuto() {
@@ -372,6 +388,11 @@ async function loadDashboardSlider() {
     const ms = (up.matches || []).slice(0, 3);
     $("dsNext").innerHTML = ms.length ? ms.map(m => '<div class="score-row" style="border:none;padding:3px 0">' + avatar(m.home, "", m.home_crest) + '<span>' + esc(m.home) + ' vs ' + esc(m.away) + '</span><b>' + esc(m.date) + '</b></div>').join("") : '<span class="muted">No upcoming fixtures in data</span>';
   } catch (e) { const el = $("dsNext"); if (el) el.innerHTML = '<span class="muted">Unavailable</span>'; }
+  track.addEventListener("scroll", () => {
+    window._dsScrollRaf = window._dsScrollRaf || 0;
+    if (window._dsScrollRaf) return;
+    window._dsScrollRaf = requestAnimationFrame(() => { window._dsScrollRaf = 0; dsSyncDots(); });
+  }, { passive: true });
   dsGo(0); dsAuto();
 }
 

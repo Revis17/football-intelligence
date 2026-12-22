@@ -241,15 +241,15 @@ canvas{width:100%}
 .results-scroll{max-height:440px; overflow-y:auto; padding-right:4px}
 /* dashboard slider — native horizontal scroll + snap */
 .dash-slider{position:relative; border-radius:var(--r-lg); border:1px solid var(--line); margin-bottom:18px; background:linear-gradient(130deg, rgba(124,108,255,.16), rgba(34,211,238,.07) 60%, rgba(255,255,255,.02)); box-shadow:0 14px 44px rgba(0,0,0,.30)}
-.horizontal-scroll{display:flex; gap:20px; overflow-x:auto; overflow-y:hidden; scroll-snap-type:x mandatory; scroll-behavior:smooth; padding:20px 20px 34px; scrollbar-width:none}
+.horizontal-scroll{display:flex; gap:20px; overflow-x:auto; overflow-y:hidden; scroll-snap-type:x mandatory; scroll-behavior:smooth; padding:12px 16px 26px; scrollbar-width:none}
 .horizontal-scroll::-webkit-scrollbar{display:none}
-.slide{flex:0 0 100%; min-height:132px; padding:14px 6px 2px; scroll-snap-align:start; scroll-snap-stop:always}
-.ds-slide{padding:2px 6px 4px; min-height:118px}
-.ds-eyebrow{font-size:10.5px; font-weight:800; letter-spacing:.14em; color:#C4B5FD}
-.ds-big{font-size:clamp(30px,4vw,44px); font-weight:800; letter-spacing:-.02em; color:#fff; line-height:1.1; margin-top:6px}
-.ds-sub{color:var(--muted); font-size:13px; margin-top:4px}
-.ds-list{display:flex; flex-direction:column; gap:6px; margin-top:10px; font-size:13.5px}
-.ds-list .muted{font-size:12px}
+.slide{flex:0 0 100%; min-height:96px; padding:8px 4px 2px; scroll-snap-align:start; scroll-snap-stop:always}
+.ds-slide{padding:2px 4px 2px; min-height:88px}
+.ds-eyebrow{font-size:9.5px; font-weight:800; letter-spacing:.12em; color:#C4B5FD}
+.ds-big{font-size:clamp(22px,3vw,32px); font-weight:800; letter-spacing:-.02em; color:#fff; line-height:1.1; margin-top:4px}
+.ds-sub{color:var(--muted); font-size:11.5px; margin-top:3px}
+.ds-list{display:flex; flex-direction:column; gap:4px; margin-top:7px; font-size:12px}
+.ds-list .muted{font-size:11px}
 .ds-arrow{position:absolute; top:auto; bottom:8px; transform:none; width:30px; height:30px; border-radius:50%; border:1px solid var(--line); background:rgba(7,10,18,.55); color:#fff; font-size:19px; cursor:pointer; z-index:2; display:flex; align-items:center; justify-content:center}
 .ds-arrow:hover{border-color:rgba(165,180,252,.55)}
 .ds-prev{left:12px}.ds-next{right:12px}
